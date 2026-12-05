@@ -1,0 +1,3089 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11100d">
+  <title>The Quiet Covenant — An Ancient Escape Room</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --gold: #d3ae70;
+      --ivory: #eee5d2;
+      --muted: #b7ad9b;
+      --panel: rgba(15, 14, 12, .91);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #100f0d; }
+    body { font-family: Georgia, "Times New Roman", serif; color: var(--ivory); }
+    canvas { display: block; width: 100%; height: 100%; }
+    button { font: inherit; }
+    .screen {
+      position: fixed; inset: 0; z-index: 3; display: grid; place-items: center;
+      overflow-y: auto; padding: 24px; background: radial-gradient(ellipse at center, rgba(28, 24, 18, .77), rgba(8, 8, 7, .96));
+    }
+    .card {
+      width: min(680px, 100%); padding: clamp(26px, 5vw, 54px);
+      border: 1px solid rgba(211, 174, 112, .37); background: rgba(15, 14, 12, .9);
+      box-shadow: 0 24px 100px #000b; text-align: center;
+    }
+    .eyebrow { color: var(--gold); font: 11px/1.5 system-ui, sans-serif; letter-spacing: .28em; text-transform: uppercase; }
+    h1 { margin: 12px 0 14px; font-size: clamp(38px, 8vw, 66px); font-weight: 400; letter-spacing: .02em; }
+    h2 { margin: 7px 0 16px; font-weight: 400; font-size: clamp(27px, 5vw, 40px); }
+    .lead { max-width: 520px; margin: 0 auto 23px; color: #c9c0af; font-size: 17px; line-height: 1.7; }
+    .controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px 18px; margin: 24px 0; color: #c9c0af; font: 12px/1.5 system-ui, sans-serif; }
+    kbd { display: inline-block; min-width: 24px; padding: 3px 6px; border: 1px solid #73664e; color: var(--ivory); background: #211e18; text-align: center; }
+    .primary, .choice {
+      border: 1px solid #ba9658; color: #f3e7d0; background: #4a3922; padding: 12px 24px;
+      cursor: pointer; transition: background .16s ease, border-color .16s ease;
+    }
+    .primary:hover, .choice:hover { background: #66502e; border-color: #e4c487; }
+    .small-note { margin: 18px 0 0; color: #948b7c; font: 11px/1.6 system-ui, sans-serif; }
+    .hidden { display: none !important; }
+    #hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+    #topline { position: absolute; top: 20px; left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: flex-start; }
+    #room-name { color: #eee4d0; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 2px 8px #000; }
+    #inventory { max-width: 42vw; color: #d7c6a5; font: 11px/1.7 system-ui, sans-serif; text-align: right; text-shadow: 0 2px 8px #000; }
+    #hint { position: absolute; bottom: 42px; left: 50%; transform: translateX(-50%); padding: 9px 14px; color: #f0e5d2; background: #090807b8; border: 1px solid #c8a26566; font-size: 14px; text-align: center; opacity: 0; transition: opacity .16s ease; }
+    body.touch-device #hint { bottom: 170px; }
+    #hint.visible { opacity: 1; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); border: 1px solid #f1e4c9aa; border-radius: 50%; box-shadow: 0 0 8px #000; }
+    #touch-controls { display: none; position: fixed; inset: 0; z-index: 2; pointer-events: none; font: 700 12px/1 system-ui, sans-serif; }
+    #touch-controls button { pointer-events: auto; touch-action: none; color: #fff3d8; border: 1px solid rgba(235, 199, 132, .78); background: rgba(25, 20, 17, .78); box-shadow: 0 3px 14px #0008; -webkit-tap-highlight-color: transparent; }
+    #touch-pause { position: absolute; top: max(66px, env(safe-area-inset-top)); right: 14px; padding: 10px 14px; border-radius: 999px; }
+    #touch-stick { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: max(22px, env(safe-area-inset-left)); width: 126px; height: 126px; border: 1px solid rgba(235, 199, 132, .45); border-radius: 50%; background: rgba(25, 20, 17, .42); pointer-events: auto; touch-action: none; }
+    #touch-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; border-radius: 50%; transform: translate(-50%, -50%); background: rgba(235, 199, 132, .7); border: 1px solid #fff0c4; box-shadow: 0 2px 12px #0008; pointer-events: none; }
+    #touch-actions { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); display: grid; gap: 12px; justify-items: center; }
+    #touch-actions button { min-width: 70px; min-height: 62px; padding: 10px; border-radius: 50%; }
+    #touch-examine { min-width: 94px !important; border-radius: 24px !important; }
+    body.touch-device.playing #touch-controls { display: block; }
+    body.touch-device.playing.touch-paused #touch-controls { display: none; }
+    body.touch-device.playing #crosshair { display: none; }
+    canvas { touch-action: none; }
+    #dialog { z-index: 5; }
+    #dialog .card { text-align: left; }
+    #dialog-copy { color: #c9c0af; line-height: 1.75; white-space: pre-line; }
+    #choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; margin-top: 21px; }
+    .choice { padding: 11px 12px; }
+    #pause {
+      isolation: isolate;
+      color-scheme: dark;
+      background:
+        radial-gradient(circle at 18% 25%, rgba(128, 79, 181, .28), transparent 25rem),
+        radial-gradient(circle at 82% 78%, rgba(66, 104, 139, .2), transparent 24rem),
+        linear-gradient(135deg, #100e18, #21172d 55%, #11121b);
+    }
+    #pause::before {
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      left: 50%;
+      width: min(72vw, 680px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(201, 168, 238, .12);
+      border-radius: 50%;
+      box-shadow: 0 0 0 36px rgba(170, 124, 219, .035), 0 0 0 72px rgba(170, 124, 219, .022);
+      content: "";
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    #pause .card {
+      position: relative;
+      width: min(520px, 100%);
+      border: 1px solid rgba(189, 151, 225, .35);
+      border-radius: 24px;
+      padding: clamp(28px, 5vw, 48px);
+      background: linear-gradient(145deg, rgba(42, 31, 57, .97), rgba(20, 19, 30, .98));
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .54), inset 0 1px 0 rgba(255, 255, 255, .06);
+    }
+    .pause-emblem {
+      display: grid;
+      width: 52px;
+      height: 52px;
+      place-items: center;
+      margin: 0 auto 18px;
+      border: 1px solid rgba(206, 177, 241, .36);
+      border-radius: 50%;
+      color: #e6d3ff;
+      background: linear-gradient(145deg, rgba(146, 98, 194, .48), rgba(70, 53, 101, .8));
+      box-shadow: 0 8px 26px rgba(138, 91, 187, .2);
+      font: 700 20px/1 system-ui, sans-serif;
+    }
+    #pause .eyebrow { color: #c8a9eb; }
+    #pause h2 { margin: 10px 0; color: #f5efff; font-size: clamp(34px, 6vw, 46px); }
+    #pause .lead { color: #c2b9cf; font-size: 15px; }
+    #pause .primary {
+      border-color: #b48bdc;
+      border-radius: 10px;
+      color: #fff;
+      background: linear-gradient(135deg, #805aaa, #5b3e7d);
+      box-shadow: 0 8px 24px rgba(104, 68, 148, .22);
+    }
+    #pause .primary:hover {
+      border-color: #d7bcf3;
+      background: linear-gradient(135deg, #956dc0, #6b498e);
+    }
+    .pause-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 22px;
+    }
+    body.touch-device #pause .pause-controls { display: none; }
+    .touch-pause-note { display: none; }
+    body.touch-device .touch-pause-note { display: block; }
+    body.touch-device .desktop-pause-note { display: none; }
+    .pause-controls span {
+      border: 1px solid rgba(193, 169, 220, .16);
+      border-radius: 999px;
+      padding: 7px 10px;
+      color: #bcb3c8;
+      background: rgba(255, 255, 255, .04);
+      font: 11px/1.4 system-ui, sans-serif;
+    }
+    #pause kbd {
+      margin-right: 4px;
+      border-color: rgba(196, 164, 245, .3);
+      border-radius: 4px;
+      color: #e9dcf9;
+      background: rgba(138, 99, 177, .24);
+    }
+    #pause .small-note { margin-top: 16px; color: #93899f; }
+    #toast { position: fixed; z-index: 4; left: 50%; top: 20%; transform: translate(-50%, -8px); padding: 10px 15px; border: 1px solid #c8a26566; color: var(--ivory); background: #100f0ded; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; text-align: center; }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #start {
+      isolation: isolate;
+      background:
+        radial-gradient(ellipse at 18% 52%, rgba(164, 119, 57, .2), transparent 38%),
+        radial-gradient(ellipse at 90% 15%, rgba(75, 96, 83, .16), transparent 34%),
+        linear-gradient(135deg, #171711, #100f0d 62%, #19150f);
+    }
+    #start::before {
+      position: absolute; z-index: -1; top: 50%; left: 50%; width: min(70vw, 780px); aspect-ratio: 1;
+      border: 1px solid rgba(211, 174, 112, .07); border-radius: 50%; content: ""; transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 44px rgba(211, 174, 112, .018), 0 0 0 88px rgba(211, 174, 112, .012);
+    }
+    #start .card {
+      position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(340px, 1.1fr);
+      align-items: center; gap: clamp(36px, 7vw, 88px); width: min(1120px, 100%);
+      padding: clamp(24px, 5vw, 66px); border: 0; background: transparent; box-shadow: none; text-align: left;
+    }
+    .start-intro { padding: 14px 0; }
+    .start-mark { display: grid; place-items: center; width: 43px; height: 43px; margin-bottom: 30px; border: 1px solid rgba(211, 174, 112, .55); border-radius: 50%; color: var(--gold); font-size: 20px; }
+    #start .eyebrow { letter-spacing: .24em; }
+    #start h1 { margin: 18px 0 22px; font-size: clamp(48px, 6vw, 78px); line-height: .98; letter-spacing: -.035em; }
+    #start h1 span { display: block; color: var(--gold); font-style: italic; }
+    #start .lead { max-width: 390px; margin: 0; color: #c3b9a7; font-size: 17px; line-height: 1.75; }
+    .start-details { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 30px; color: #a79d8a; font: 11px/1.6 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+    .start-details span + span::before { margin-right: 14px; color: var(--gold); content: "·"; }
+    #start .small-note { margin-top: 42px; color: #9c9382; }
+    .start-menu { padding: clamp(22px, 3vw, 34px); border: 1px solid rgba(211, 174, 112, .24); background: linear-gradient(145deg, rgba(34, 31, 24, .93), rgba(19, 18, 15, .95)); box-shadow: 0 24px 70px #0007; }
+    .menu-heading { margin-bottom: 19px; color: #e8dfce; font-size: 23px; font-weight: 400; }
+    .name-label { display: block; margin-bottom: 8px; color: #b7ad9b; font: 11px/1.5 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+    .name-entry { margin: 0 0 22px; }
+    .name-entry input {
+      width: 100%; border: 1px solid #625840; border-radius: 0; padding: 13px 14px; color: var(--ivory);
+      background: rgba(8, 8, 7, .62); font: 16px Georgia, serif; transition: border-color .16s ease, background .16s ease;
+    }
+    .name-entry input::placeholder { color: #807969; }
+    .name-entry input:focus { border-color: var(--gold); background: rgba(8, 8, 7, .85); outline: none; }
+    .mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .mode-card {
+      position: relative; display: flex; min-height: 134px; flex-direction: column; align-items: flex-start; justify-content: center;
+      border: 1px solid rgba(211, 174, 112, .25); border-radius: 0; padding: 18px; color: var(--ivory);
+      background: linear-gradient(145deg, rgba(52, 46, 34, .68), rgba(29, 28, 23, .86)); cursor: pointer;
+      text-align: left; transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .mode-card:first-child { grid-column: 1 / -1; min-height: 144px; padding-right: 58px; background: linear-gradient(115deg, rgba(91, 69, 37, .7), rgba(42, 38, 29, .92) 72%); }
+    .mode-card:hover { transform: translateY(-2px); border-color: rgba(228, 196, 135, .8); background-color: #3a3325; }
+    .mode-card:focus-visible, .primary:focus-visible, .choice:focus-visible, .secondary:focus-visible, #quiz-options button:focus-visible {
+      outline: 2px solid #e4c487; outline-offset: 3px;
+    }
+    .mode-card:first-child::after { position: absolute; top: 50%; right: 20px; color: var(--gold); content: "→"; font: 24px Georgia, serif; transform: translateY(-50%); }
+    .mode-card .mode-number { margin-bottom: 8px; color: var(--gold); font: 10px/1.4 system-ui, sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+    .mode-card strong { display: block; margin-bottom: 7px; color: #f0e5d2; font-size: 19px; font-weight: 400; }
+    .mode-card > span:last-child { color: #bdb4a4; font-size: 13px; line-height: 1.55; }
+    @media (max-width: 760px) {
+      #start { place-items: start center; }
+      #start .card { grid-template-columns: 1fr; gap: 30px; width: min(620px, 100%); padding: 26px 8px; }
+      .start-intro { padding: 6px 6px 0; }
+      .start-mark { margin-bottom: 20px; }
+      #start h1 { margin: 12px 0 14px; font-size: clamp(46px, 11vw, 68px); }
+      .start-details { margin-top: 18px; }
+      #start .small-note { margin-top: 20px; }
+      #start::before { top: 20%; width: 100vw; }
+    }
+    #memory, #quiz { z-index: 7; background: radial-gradient(circle at 20% 15%, rgba(255, 222, 116, .28), transparent 28%), linear-gradient(135deg, #44335f, #6c5532); }
+    #memory .card, #quiz .card { width: min(960px, 96vw); max-height: 94vh; overflow-y: auto; background: rgba(38, 31, 55, .94); }
+    .game-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    #memory-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+    .memory-card { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid #d8bc67; border-radius: 5px; color: transparent; background: transparent; font-size: clamp(20px, 3vw, 32px); cursor: pointer; perspective: 700px; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.7,.25,1); }
+    .memory-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; backface-visibility: hidden; transition: background .2s ease, color .2s ease; }
+    .memory-back { color: #ffe9a3; background: #65518a; }
+    .memory-front { color: #fff7d5; background: #9a7b43; transform: rotateY(180deg); }
+    .memory-card.flipped, .memory-card.matched { transform: rotateY(180deg); }
+    .memory-card.matched { opacity: .68; cursor: default; }
+    .memory-card:not(.matched):hover { filter: brightness(1.12); }
+    @media (prefers-reduced-motion: reduce) { .memory-card, .memory-face { transition-duration: .01ms; } }
+    #quiz-options { display: grid; gap: 8px; margin-top: 16px; }
+    #quiz-options button { width: 100%; border: 1px solid #bda65a; padding: 11px; color: #fff9df; background: rgba(93, 72, 123, .86); cursor: pointer; }
+    #quiz-clue { margin-top: 12px; }
+    #quiz-clue-box { min-height: 48px; margin-top: 12px; color: #ffe9a3; line-height: 1.5; }
+    .secondary { border: 1px solid #aa9458; padding: 10px 18px; color: #fff8dc; background: rgba(42, 34, 58, .9); cursor: pointer; }
+    @media (max-width: 600px) {
+      #topline { top: 13px; left: 14px; right: 14px; }
+      #room-name { font-size: 12px; }
+      #hint { bottom: 24px; width: max-content; max-width: 90vw; }
+      #start { padding: 14px; }
+      #start .mode-grid { grid-template-columns: 1fr; }
+      #start .mode-card, #start .mode-card:first-child { grid-column: auto; min-height: 94px; }
+      #memory-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mode-card, .name-entry input { transition-duration: .01ms; }
+    }
+    /* Bright church-branded welcome screen; the game world keeps its original atmosphere. */
+    #start {
+      color-scheme: light;
+      background:
+        radial-gradient(ellipse at 14% 16%, rgba(166, 139, 255, .33), transparent 34%),
+        radial-gradient(ellipse at 88% 82%, rgba(85, 173, 255, .25), transparent 38%),
+        linear-gradient(135deg, #f8f6ff, #edf5ff 58%, #f5faff);
+    }
+    #start::before {
+      border-color: rgba(111, 91, 214, .13);
+      box-shadow: 0 0 0 44px rgba(111, 91, 214, .045), 0 0 0 88px rgba(65, 145, 226, .035);
+    }
+    #start .church-brand { margin: 0 0 28px; }
+    #start .church-brand-line { display: flex; align-items: center; gap: 9px; }
+    #start .church-brand strong {
+      color: #4936a8;
+      font: 800 52px/1 "DM Sans", system-ui, sans-serif;
+      letter-spacing: -.055em;
+    }
+    #start .church-cross {
+      color: #358bd8;
+      font: 700 31px/1 Georgia, serif;
+      transform: translateY(-2px);
+    }
+    #start .church-name {
+      margin-top: 6px;
+      color: #53566f;
+      font: 400 14px/1.35 "DM Sans", system-ui, sans-serif;
+      letter-spacing: .015em;
+    }
+    #start .church-school {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+      color: #272344;
+      font: 800 17px/1.35 "DM Sans", system-ui, sans-serif;
+    }
+    #start .church-school span {
+      color: #6253b7;
+      font-weight: 700;
+    }
+    #start .theme-line {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 12px;
+      color: #53566f;
+      font: 700 14px/1.35 "DM Sans", system-ui, sans-serif;
+    }
+    #start .theme-line .light-bulb {
+      color: #d39b24;
+      font-size: 22px;
+      line-height: 1;
+    }
+    #start .theme-line strong {
+      color: #8aa03a;
+      font-weight: 800;
+    }
+    #start .eyebrow { color: #6253b7; }
+    #start h1 { color: #272344; }
+    #start h1 span { color: #387ec5; }
+    #start .lead { color: #555b70; }
+    #start .start-details { color: #5e6174; }
+    #start .start-details span + span::before { color: #6554c7; }
+    #start .small-note { color: #666b7d; }
+    #start .start-menu {
+      border: 1px solid rgba(103, 87, 190, .19);
+      background: rgba(255, 255, 255, .84);
+      box-shadow: 0 24px 70px rgba(54, 68, 128, .15);
+      backdrop-filter: blur(12px);
+    }
+    #start .menu-heading { color: #2e2a53; }
+    #start .name-label { color: #565b70; }
+    #start .name-entry input {
+      border-color: #d3d4e8;
+      color: #272344;
+      background: #fff;
+    }
+    #start .name-entry input::placeholder { color: #9699aa; }
+    #start .name-entry input:focus { border-color: #7562d0; background: #fff; }
+    #start .mode-card {
+      border-color: #d7d4ee;
+      color: #29264a;
+      background: linear-gradient(145deg, #f8f6ff, #eeedff);
+    }
+    #start .mode-card:first-child {
+      border-color: #c3b9f1;
+      background: linear-gradient(115deg, #e8e2ff, #e7f2ff 84%);
+    }
+    #start .mode-card:hover {
+      border-color: #8d7ddd;
+      background: linear-gradient(115deg, #e1d9ff, #dfedff);
+    }
+    #start .mode-card:first-child::after { color: #6250c4; }
+    #start .mode-card .mode-number { color: #6253bb; }
+    #start .mode-card strong { color: #302956; font-weight: 600; }
+    #start .mode-card > span:last-child { color: #5b6074; }
+    #start .mode-card:focus-visible { outline-color: #6654c7; }
+
+    /* Fresh, energetic homepage treatment */
+    #start {
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 10% 85%, rgba(255, 196, 92, .18), transparent 24rem),
+        radial-gradient(circle at 92% 12%, rgba(91, 151, 255, .22), transparent 30rem),
+        linear-gradient(135deg, #f9f7ff 0%, #edf5ff 52%, #f7fbff 100%);
+    }
+    #start::before {
+      top: 48%;
+      width: min(74vw, 920px);
+      border: 1px solid rgba(101, 83, 196, .12);
+      box-shadow:
+        0 0 0 55px rgba(101, 83, 196, .035),
+        0 0 0 110px rgba(54, 139, 215, .025),
+        0 0 140px rgba(104, 83, 199, .09);
+    }
+    #start::after {
+      position: absolute;
+      z-index: -2;
+      right: -120px;
+      bottom: -170px;
+      width: 520px;
+      height: 520px;
+      border: 70px solid rgba(125, 106, 216, .065);
+      border-radius: 50%;
+      content: "";
+    }
+    #start .card {
+      grid-template-columns: minmax(300px, .94fr) minmax(390px, 1.06fr);
+      gap: clamp(42px, 7vw, 96px);
+      max-width: 1180px;
+    }
+    #start .start-intro {
+      position: relative;
+      z-index: 1;
+    }
+    #start .church-brand {
+      display: inline-flex;
+      margin-bottom: 25px;
+      flex-direction: column;
+      padding: 14px 17px 12px;
+      border: 1px solid rgba(98, 83, 183, .13);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .72);
+      box-shadow: 0 12px 36px rgba(83, 78, 145, .09);
+      backdrop-filter: blur(10px);
+    }
+    #start .church-brand-line { gap: 7px; }
+    #start .church-brand strong {
+      color: #4b38a7;
+      font: 900 42px/1 "Trebuchet MS", system-ui, sans-serif;
+      letter-spacing: -.06em;
+    }
+    #start .church-cross {
+      display: grid;
+      width: 29px;
+      height: 29px;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: linear-gradient(135deg, #4b92d8, #6671cd);
+      font-size: 16px;
+      box-shadow: 0 5px 14px rgba(71, 107, 193, .24);
+    }
+    #start .church-name { margin-top: 4px; color: #626784; font-size: 15px; font-weight: 600; }
+    #start .church-school { margin-top: 9px; font-size: 14px; }
+    #start .theme-line {
+      width: fit-content;
+      margin-top: 10px;
+      padding: 7px 9px;
+      border-radius: 999px;
+      background: #f3f1ff;
+      font-size: 14px;
+    }
+    #start .theme-line strong { font-size: 16px; }
+    .touch-controls-hint { display: none; }
+    body.touch-device .desktop-controls-hint { display: none; }
+    body.touch-device .touch-controls-hint { display: inline; }
+    #start .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #6554b8;
+      font-weight: 800;
+    }
+    #start .eyebrow::before {
+      width: 24px;
+      height: 2px;
+      background: #73a5df;
+      content: "";
+    }
+    #start h1 {
+      position: relative;
+      margin: 14px 0 18px;
+      color: #29264f;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(52px, 6.4vw, 82px);
+      line-height: .92;
+      letter-spacing: -.055em;
+      text-shadow: 0 8px 28px rgba(85, 76, 156, .08);
+    }
+    #start h1 span {
+      display: inline;
+      color: #3d86cd;
+      font-style: italic;
+    }
+    #start .lead {
+      max-width: 440px;
+      color: #62677b;
+      font-family: "Trebuchet MS", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+    }
+    #start .start-details {
+      margin-top: 22px;
+      color: #696d80;
+      font-weight: 700;
+    }
+    #start .small-note {
+      margin-top: 28px;
+      padding-top: 17px;
+      border-top: 1px solid rgba(102, 91, 176, .12);
+    }
+    #start .start-menu {
+      position: relative;
+      border: 1px solid rgba(110, 94, 190, .16);
+      border-radius: 28px;
+      padding: clamp(24px, 3vw, 36px);
+      background: rgba(255, 255, 255, .78);
+      box-shadow:
+        0 28px 80px rgba(67, 78, 141, .16),
+        inset 0 1px 0 rgba(255, 255, 255, .9);
+      backdrop-filter: blur(16px);
+    }
+    #start .start-menu::before {
+      position: absolute;
+      top: -7px;
+      right: 28px;
+      width: 74px;
+      height: 14px;
+      border: 1px solid rgba(104, 86, 193, .12);
+      border-radius: 999px;
+      background: #f1efff;
+      content: "";
+    }
+    #start .menu-heading {
+      margin: 7px 0 20px;
+      color: #302d55;
+      font-family: "Trebuchet MS", system-ui, sans-serif;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+    #start .mode-grid { gap: 12px; }
+    #start .mode-card {
+      min-height: 128px;
+      border: 1px solid #deddf1;
+      border-radius: 18px;
+      padding: 19px;
+      background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(244,246,255,.9));
+      box-shadow: 0 10px 25px rgba(79, 82, 140, .07);
+    }
+    #start .mode-card:first-child {
+      min-height: 152px;
+      border-color: #bfb5ea;
+      background:
+        radial-gradient(circle at 88% 30%, rgba(255,255,255,.72), transparent 80px),
+        linear-gradient(125deg, #dfd7ff 0%, #edf0ff 55%, #dbeeff 100%);
+      box-shadow: 0 16px 34px rgba(102, 83, 182, .13);
+    }
+    #start .mode-card:hover {
+      border-color: #9888dc;
+      background: linear-gradient(145deg, #fff, #eae8ff);
+      box-shadow: 0 16px 34px rgba(79, 82, 140, .14);
+    }
+    #start .mode-card strong { font: 800 20px/1.15 "Trebuchet MS", system-ui, sans-serif; }
+    #start .mode-card > span:last-child { max-width: 230px; }
+    #start .mode-card .mode-number {
+      display: inline-flex;
+      width: fit-content;
+      margin-bottom: 10px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(110, 92, 192, .09);
+      font-size: 9px;
+      font-weight: 800;
+    }
+    #start .mode-card:first-child::after {
+      right: 22px;
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: #6655bf;
+      content: "→";
+      box-shadow: 0 9px 22px rgba(102, 85, 191, .28);
+    }
+    @media (max-width: 760px) {
+      #start { overflow-y: auto; }
+      #start .card { gap: 24px; }
+      #start h1 { font-size: clamp(48px, 15vw, 68px); }
+      #start .church-brand { margin-bottom: 16px; }
+      #start .start-menu { border-radius: 22px; }
+    }
+    @media (max-width: 420px) {
+      #start .church-brand { transform: scale(.92); transform-origin: left top; }
+      #start .mode-card { min-height: 112px; }
+    }
+
+    /* Dark, cinematic welcome style */
+    #start {
+      color-scheme: dark;
+      background:
+        radial-gradient(circle at 14% 54%, rgba(131, 79, 196, .32), transparent 32rem),
+        radial-gradient(circle at 88% 18%, rgba(105, 90, 205, .3), transparent 30rem),
+        radial-gradient(circle at 76% 88%, rgba(90, 57, 145, .2), transparent 27rem),
+        linear-gradient(135deg, #100d18 0%, #1b1427 52%, #0d1018 100%);
+    }
+    #start::before {
+      border-color: rgba(189, 148, 237, .12);
+      box-shadow:
+        0 0 0 55px rgba(164, 112, 221, .035),
+        0 0 0 110px rgba(107, 91, 190, .035),
+        0 0 160px rgba(139, 93, 202, .13);
+    }
+    #start::after {
+      border-color: rgba(211, 174, 112, .045);
+    }
+    #start .church-brand {
+      border-color: rgba(174, 130, 224, .28);
+      background: rgba(27, 21, 39, .86);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, .3), 0 0 28px rgba(127, 79, 185, .12);
+    }
+    #start .church-brand strong { color: #dec8ff; }
+    #start .church-cross {
+      background: linear-gradient(135deg, #9b70cf, #6c4a9f);
+      box-shadow: 0 5px 16px rgba(151, 106, 206, .28);
+    }
+    #start .church-name { color: #aaa5b5; }
+    #start .church-school { color: #ede7da; }
+    #start .church-school span { color: #c8ad78; }
+    #start .theme-line { background: rgba(211, 174, 112, .09); color: #aaa5b5; }
+    #start .theme-line strong { color: #d2b578; }
+    #start .theme-line .light-bulb { color: #e4c66f; }
+    #start .eyebrow { color: #d2b578; }
+    #start .eyebrow::before { background: #d2b578; }
+    #start h1 { color: #f2eddf; text-shadow: 0 12px 36px rgba(0, 0, 0, .32); }
+    #start h1 span { color: #c9a4f5; }
+    #start .lead { color: #b7b2a8; }
+    #start .start-details { color: #96918a; }
+    #start .start-details span + span::before { color: #d2b578; }
+    #start .small-note { border-top-color: rgba(211, 174, 112, .12); color: #85818a; }
+    #start .start-menu {
+      border-color: rgba(168, 124, 220, .24);
+      background:
+        linear-gradient(145deg, rgba(43, 33, 58, .96), rgba(20, 18, 30, .98));
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, .38),
+        inset 0 1px 0 rgba(255, 255, 255, .045);
+    }
+    #start .start-menu::before {
+      border-color: rgba(211, 174, 112, .12);
+      background: #24212a;
+    }
+    #start .menu-heading { color: #f1ead9; }
+    #start .mode-card {
+      border-color: rgba(168, 124, 220, .2);
+      color: #eee7d6;
+      background: linear-gradient(145deg, rgba(53, 42, 69, .92), rgba(28, 25, 40, .96));
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .16);
+    }
+    #start .mode-card:first-child {
+      border-color: rgba(190, 153, 235, .42);
+      background:
+        radial-gradient(circle at 88% 30%, rgba(203, 164, 245, .18), transparent 90px),
+        linear-gradient(125deg, rgba(75, 53, 101, .98), rgba(43, 37, 68, .98) 58%, rgba(29, 34, 52, .98));
+      box-shadow: 0 18px 38px rgba(0, 0, 0, .28);
+    }
+    #start .mode-card:hover {
+      border-color: rgba(202, 166, 242, .62);
+      background: linear-gradient(145deg, rgba(67, 51, 88, .98), rgba(38, 34, 57, .98));
+      box-shadow: 0 18px 38px rgba(0, 0, 0, .28);
+    }
+    #start .mode-card strong { color: #f4eddc; }
+    #start .mode-card > span:last-child { color: #aaa4a0; }
+    #start .mode-card .mode-number {
+      background: rgba(211, 174, 112, .09);
+      color: #d2b578;
+    }
+    #start .mode-card:first-child::after {
+      color: #17151c;
+      background: #d2b578;
+      box-shadow: 0 9px 22px rgba(210, 183, 120, .14);
+    }
+
+    .bible-facts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 20px;
+      max-width: 520px;
+    }
+    .fact {
+      min-height: 82px;
+      padding: 11px 10px;
+      border: 1px solid rgba(211, 174, 112, .12);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .025);
+    }
+    .fact strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #d2b578;
+      font: 800 11px/1.2 "Trebuchet MS", system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .fact span {
+      display: block;
+      color: #aaa69f;
+      font: 12px/1.45 "Trebuchet MS", system-ui, sans-serif;
+    }
+    @media (max-width: 760px) {
+      .bible-facts { max-width: none; }
+    }
+    @media (max-width: 420px) {
+      .bible-facts { grid-template-columns: 1fr; }
+      .fact { min-height: 0; }
+    }
+
+    #start {
+      overflow-y: auto;
+      align-items: start;
+    }
+    #start .card {
+      grid-template-columns: 1fr;
+      align-items: start;
+      width: min(1180px, 100%);
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: clamp(20px, 4vw, 48px);
+    }
+    .start-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr);
+      gap: clamp(24px, 5vw, 64px);
+      align-items: start;
+    }
+    .bible-facts { max-width: 580px; }
+    .learning-panel {
+      display: grid;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .learning-card {
+      width: 100%;
+      min-height: 104px;
+      display: grid;
+      grid-template-columns: 48px 1fr 24px;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid rgba(168, 124, 220, .24);
+      border-radius: 16px;
+      padding: 14px;
+      color: #eee7d6;
+      background: linear-gradient(145deg, rgba(49, 37, 66, .96), rgba(25, 23, 38, .98));
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .16);
+      cursor: pointer;
+      text-align: left;
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .learning-card:hover {
+      transform: translateX(4px);
+      border-color: rgba(196, 158, 238, .62);
+      background: linear-gradient(145deg, rgba(65, 48, 87, .98), rgba(34, 29, 50, .98));
+    }
+    .learning-card:focus-visible {
+      outline: 2px solid #d2b578;
+      outline-offset: 3px;
+    }
+    .learning-icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border-radius: 50%;
+      color: #17151c;
+      background: linear-gradient(135deg, #d9bc7e, #9f7a40);
+      font: 800 17px/1 Georgia, serif;
+    }
+    .learning-copy strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #f4eddc;
+      font: 800 17px/1.2 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .learning-copy span {
+      display: block;
+      color: #aaa4a0;
+      font: 12px/1.45 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .learning-arrow { color: #d2b578; font-size: 20px; }
+    #start .start-menu {
+      width: 100%;
+      margin-top: clamp(36px, 6vh, 72px);
+    }
+    #start .mode-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #start .mode-card:first-child { grid-column: auto; }
+    #start .mode-card:first-child::after { display: none; }
+    #learning-modal .card,
+    #testament-quiz .card {
+      width: min(860px, 96vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      text-align: left;
+    }
+    #learning-modal {
+      z-index: 8;
+      color-scheme: dark;
+      place-items: stretch;
+      padding: 0;
+      background: linear-gradient(135deg, #120f1b 0%, #21162f 54%, #14111d 100%);
+    }
+    #learning-modal .card {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      max-height: none;
+      height: 100vh;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      padding: clamp(24px, 5vw, 64px);
+      overflow-y: auto;
+      border: 1px solid rgba(174, 143, 222, .38);
+      background: linear-gradient(145deg, #2a1e3a 0%, #1b1627 100%);
+      box-shadow: none;
+    }
+    #learning-modal .eyebrow { color: #c4a4f5; }
+    #learning-modal h2 { color: #f3edff; }
+    #learning-modal #learning-lead {
+      max-width: none;
+      margin: 0;
+      color: #c4bbd1;
+    }
+    #learning-modal .lesson-card,
+    #learning-modal .video-card {
+      border-color: rgba(174, 143, 222, .2);
+      background: linear-gradient(145deg, rgba(69, 49, 91, .55), rgba(36, 29, 49, .85));
+    }
+    #learning-modal .lesson-card strong,
+    #learning-modal .video-card strong { color: #f1e8ff; }
+    #learning-modal .lesson-card p,
+    #learning-modal .video-card span { color: #c0b5d0; }
+    #learning-modal .video-number,
+    #learning-modal .lesson-number { color: #c4a4f5; }
+    #learning-modal .primary {
+      margin-top: 20px;
+      border-color: #9c78d2;
+      border-radius: 10px;
+      color: #fff;
+      background: linear-gradient(135deg, #7450a5, #533778);
+    }
+    #learning-modal .primary:hover {
+      border-color: #c4a4f5;
+      background: linear-gradient(135deg, #8963bb, #65448b);
+    }
+    #learning-modal .primary:disabled {
+      border-color: rgba(174, 143, 222, .18);
+      color: #aaa1b7;
+      background: rgba(92, 75, 111, .36);
+      cursor: not-allowed;
+      opacity: .8;
+    }
+    .learning-modal-head,
+    .testament-quiz-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .learning-modal-head h2,
+    #testament-quiz-question {
+      margin: 8px 0 12px;
+    }
+    .video-list,
+    .lesson-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .video-player {
+      margin-top: 18px;
+      border: 1px solid rgba(174, 143, 222, .22);
+      border-radius: 16px;
+      padding: 14px;
+      background: linear-gradient(145deg, rgba(69, 49, 91, .55), rgba(36, 29, 49, .85));
+    }
+    .video-player video {
+      display: block;
+      width: 100%;
+      max-height: 65vh;
+      border-radius: 10px;
+      background: #08070d;
+    }
+    .video-player-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      font: 13px/1.5 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .video-player-actions a { color: #d3b6f4; }
+    .lesson-list { grid-template-columns: 1fr; }
+    .lesson-part {
+      display: grid;
+      width: 100%;
+      min-height: 64px;
+      border: 1px solid rgba(174, 143, 222, .2);
+      border-radius: 14px;
+      padding: 10px 16px;
+      place-items: center;
+      color: #f1e8ff;
+      background: linear-gradient(145deg, rgba(69, 49, 91, .55), rgba(36, 29, 49, .85));
+      cursor: pointer;
+      font: 700 18px/1.3 "Trebuchet MS", system-ui, sans-serif;
+      text-align: center;
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .lesson-part:hover {
+      transform: translateY(-3px);
+      border-color: rgba(196, 164, 245, .55);
+      background: linear-gradient(145deg, rgba(84, 59, 111, .7), rgba(43, 34, 59, .95));
+    }
+    .lesson-part:focus-visible {
+      outline: 2px solid #c4a4f5;
+      outline-offset: 3px;
+    }
+    .lesson-detail {
+      margin-top: 18px;
+      border: 1px solid rgba(174, 143, 222, .22);
+      border-radius: 16px;
+      padding: clamp(20px, 4vw, 32px);
+      background: linear-gradient(145deg, rgba(69, 49, 91, .55), rgba(36, 29, 49, .85));
+    }
+    .lesson-detail h3 {
+      margin: 0 0 12px;
+      color: #f1e8ff;
+      font: 700 clamp(22px, 4vw, 30px)/1.2 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .lesson-detail p {
+      margin: 12px 0 0;
+      color: #c4bbd1;
+      font: 15px/1.75 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .lesson-detail .secondary {
+      border-color: rgba(196, 164, 245, .4);
+      border-radius: 9px;
+      color: #eee5ff;
+      background: rgba(122, 85, 166, .25);
+      cursor: pointer;
+    }
+    .video-card,
+    .lesson-card {
+      min-height: 170px;
+      border: 1px solid rgba(211, 174, 112, .16);
+      border-radius: 14px;
+      padding: 16px;
+      color: #ddd5c4;
+      background: rgba(255, 255, 255, .035);
+    }
+    .video-card {
+      text-decoration: none;
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .testament-video { grid-column: 1 / -1; }
+    .video-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(226, 194, 126, .42);
+    }
+    .video-number,
+    .lesson-number {
+      display: block;
+      margin-bottom: 14px;
+      color: #d2b578;
+      font: 800 10px/1 system-ui, sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .video-card strong,
+    .lesson-card strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #f2ead7;
+      font-size: 17px;
+    }
+    .video-card span,
+    .lesson-card p {
+      color: #aaa69f;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    #testament-quiz-options {
+      display: grid;
+      gap: 9px;
+      margin-top: 18px;
+    }
+    #testament-quiz-options button {
+      width: 100%;
+      border: 1px solid rgba(211, 174, 112, .22);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #f2ead7;
+      background: rgba(255, 255, 255, .055);
+      cursor: pointer;
+      text-align: left;
+    }
+    #testament-quiz {
+      z-index: 9;
+      isolation: isolate;
+      overflow: hidden;
+      color-scheme: dark;
+      background:
+        radial-gradient(circle at 13% 17%, rgba(151, 94, 224, .32), transparent 27rem),
+        radial-gradient(circle at 88% 83%, rgba(67, 151, 177, .16), transparent 25rem),
+        radial-gradient(circle at 79% 12%, rgba(215, 164, 91, .12), transparent 19rem),
+        linear-gradient(135deg, #100c19 0%, #211432 54%, #11101b 100%);
+    }
+    #testament-quiz::before {
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      left: 50%;
+      width: min(78vw, 780px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(205, 174, 244, .12);
+      border-radius: 50%;
+      box-shadow: 0 0 0 38px rgba(173, 125, 224, .035), 0 0 0 78px rgba(173, 125, 224, .025);
+      content: "";
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    #testament-quiz::after {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      background: rgba(224, 29, 52, .78);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+    }
+    #testament-quiz.wrong-answer-flash::after {
+      animation: quiz-red-flash .6s ease-out both;
+    }
+    #testament-quiz.right-answer-flash::after {
+      background: rgba(31, 190, 112, .78);
+      animation: quiz-green-flash .6s ease-out both;
+    }
+    #testament-quiz.wrong-answer-flash .card {
+      animation: quiz-card-shake .6s ease-in-out both;
+    }
+    @keyframes quiz-red-flash {
+      0%, 72% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes quiz-green-flash {
+      0%, 72% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes quiz-card-shake {
+      0%, 100% { transform: translateX(0); }
+      15%, 45%, 75% { transform: translateX(-8px); }
+      30%, 60%, 90% { transform: translateX(8px); }
+    }
+    #testament-quiz .card {
+      position: relative;
+      z-index: 1;
+      border: 1px solid rgba(193, 153, 237, .42);
+      border-radius: 26px;
+      padding: clamp(24px, 5vw, 44px);
+      background: linear-gradient(145deg, rgba(42, 30, 59, .98), rgba(22, 19, 34, .99));
+      box-shadow: 0 30px 100px rgba(0, 0, 0, .66), inset 0 1px 0 rgba(255, 255, 255, .06);
+    }
+    #testament-quiz .testament-quiz-head { align-items: center; }
+    #testament-quiz .testament-quiz-head .eyebrow {
+      border: 1px solid rgba(196, 164, 245, .25);
+      border-radius: 999px;
+      padding: 7px 11px;
+      color: #decaff;
+      background: rgba(165, 117, 219, .12);
+      letter-spacing: .08em;
+    }
+    #testament-quiz .secondary {
+      border-color: rgba(196, 164, 245, .32);
+      border-radius: 10px;
+      color: #eee5ff;
+      background: rgba(112, 78, 153, .28);
+    }
+    #testament-quiz-question {
+      min-height: 2.4em;
+      margin: 22px 0 12px;
+      color: #fbf7ff;
+      font: 700 clamp(24px, 4vw, 36px)/1.2 "Trebuchet MS", system-ui, sans-serif;
+      letter-spacing: -.025em;
+    }
+    .quiz-progress-track {
+      height: 7px;
+      overflow: hidden;
+      margin: 0 0 22px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .1);
+    }
+    .quiz-progress-track span {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #aa7ce0, #6cc5ce, #e1bc73);
+      box-shadow: 0 0 15px rgba(181, 133, 230, .45);
+      transition: width .3s ease;
+    }
+    #testament-quiz-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      counter-reset: quiz-choice;
+    }
+    #testament-quiz-options .quiz-answer {
+      display: flex;
+      min-height: 70px;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid rgba(190, 155, 229, .22);
+      border-radius: 14px;
+      padding: 13px 15px;
+      color: #f0e9fa;
+      background: linear-gradient(135deg, rgba(73, 52, 97, .68), rgba(42, 34, 59, .9));
+      font: 600 15px/1.45 "Trebuchet MS", system-ui, sans-serif;
+      text-align: left;
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+      counter-increment: quiz-choice;
+    }
+    #testament-quiz-options .quiz-answer::before {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      place-items: center;
+      border: 1px solid rgba(216, 189, 247, .28);
+      border-radius: 50%;
+      color: #e4d2ff;
+      background: rgba(181, 137, 231, .14);
+      content: counter(quiz-choice, upper-alpha);
+      font: 800 12px/1 system-ui, sans-serif;
+    }
+    #testament-quiz-options .quiz-answer:not(:disabled):hover {
+      transform: translateY(-2px);
+      border-color: rgba(205, 174, 244, .7);
+      background: linear-gradient(135deg, rgba(98, 68, 132, .82), rgba(49, 39, 68, .96));
+    }
+    #testament-quiz-options .quiz-answer:focus-visible,
+    #testament-quiz-options .quiz-action:focus-visible {
+      outline: 2px solid #d5b6ff;
+      outline-offset: 3px;
+    }
+    #testament-quiz-options .quiz-answer.correct {
+      border-color: #77d6ae;
+      color: #effff7;
+      background: linear-gradient(135deg, #286b5b, #214b49);
+    }
+    #testament-quiz-options .quiz-answer.correct::after {
+      margin-left: auto;
+      color: #a9f3d0;
+      content: "✓";
+      font-size: 19px;
+    }
+    #testament-quiz-options .quiz-answer.incorrect {
+      border-color: #ed8b9b;
+      color: #fff0f2;
+      background: linear-gradient(135deg, #7d3e60, #563047);
+    }
+    #testament-quiz-options .quiz-answer.incorrect::after {
+      margin-left: auto;
+      color: #ffc0ca;
+      content: "×";
+      font-size: 19px;
+    }
+    #testament-quiz-options .quiz-action {
+      border-color: rgba(196, 164, 245, .42);
+      border-radius: 12px;
+      color: #fbf7ff;
+      background: linear-gradient(135deg, #7450a5, #533778);
+      font-weight: 700;
+      text-align: center;
+    }
+    @media (max-width: 600px) {
+      #testament-quiz-options { grid-template-columns: 1fr; }
+      #testament-quiz .testament-quiz-head { align-items: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .quiz-progress-track span,
+      #testament-quiz-options .quiz-answer { transition-duration: .01ms; }
+      #testament-quiz.wrong-answer-flash .card { animation: none; }
+    }
+    @media (max-width: 760px) {
+      #start .card { margin: 0 auto; }
+      .start-top { grid-template-columns: 1fr; }
+      .learning-panel { grid-template-columns: 1fr; }
+      #start .mode-grid { grid-template-columns: 1fr; }
+      .video-list, .lesson-list { grid-template-columns: 1fr; }
+    }
+    :root {
+      --cloud-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 140' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M48 132 C25 132 10 115 10 94 C10 74 25 58 47 57 C50 33 70 17 95 17 C114 17 129 19 137 29 C145 15 168 5 192 10 C216 14 230 31 230 54 C255 48 281 64 288 85 C298 111 279 132 251 132 Z'/%3E%3C/svg%3E");
+      --cloud-outline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 140' preserveAspectRatio='none'%3E%3Cpath d='M48 132 C25 132 10 115 10 94 C10 74 25 58 47 57 C50 33 70 17 95 17 C114 17 129 19 137 29 C145 15 168 5 192 10 C216 14 230 31 230 54 C255 48 281 64 288 85 C298 111 279 132 251 132 Z' fill='none' stroke='%23d2b578' stroke-opacity='.8' stroke-width='4'/%3E%3C/svg%3E");
+    }
+    #learning-close,
+    #testament-quiz-home,
+    #memory-home,
+    #start .mode-card {
+      -webkit-mask-image: var(--cloud-mask);
+      mask-image: var(--cloud-mask);
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+    }
+    #learning-close,
+    #testament-quiz-home,
+    #memory-home {
+      position: relative;
+      border: 0;
+      border-radius: 0;
+      min-width: 154px;
+      padding: 13px 24px;
+      background: linear-gradient(145deg, #34283f, #211a2d);
+      color: #f4eddc;
+      white-space: nowrap;
+    }
+    #learning-close::before,
+    #testament-quiz-home::before,
+    #memory-home::before,
+    #start .mode-card::before {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: var(--cloud-outline) center / 100% 100% no-repeat;
+      content: "";
+      pointer-events: none;
+    }
+    #learning-close:hover,
+    #testament-quiz-home:hover,
+    #memory-home:hover {
+      background: linear-gradient(145deg, #49375a, #2d223d);
+    }
+    #learning-close:focus-visible,
+    #testament-quiz-home:focus-visible,
+    #memory-home:focus-visible,
+    #start .mode-card:focus-visible {
+      filter: drop-shadow(0 0 4px rgba(210, 181, 120, .72));
+      outline: none;
+    }
+    #start .mode-card {
+      min-height: 154px;
+      align-items: center;
+      border: 0;
+      border-radius: 0;
+      padding: 30px 34px;
+      text-align: center;
+    }
+    #start .mode-card .mode-number { transform: translateY(12px); }
+    #start .mode-card > span:last-child { max-width: 220px; }
+  </style>
+</head>
+<body>
+  <div id="start" class="screen">
+    <div class="card">
+      <div class="start-top">
+        <div class="start-intro">
+          <div class="church-brand" aria-label="GMC, Gateway Methodist Church">
+            <div class="church-brand-line"><strong>GMC</strong><span class="church-cross" aria-hidden="true">✝</span></div>
+            <div class="church-name">Gateway Methodist Church</div>
+            <div class="church-school">Church School <span>(Senior Class)</span></div>
+            <div class="theme-line">
+              <span class="light-bulb" aria-hidden="true">💡</span>
+              <span>Theme:</span>
+              <strong>Reading The Bible Is Fun</strong>
+            </div>
+          </div>
+          <div class="eyebrow">A first-person escape room</div>
+          <h1>The Quiet <span>Covenant</span></h1>
+          <p class="lead" id="welcome-copy">Step into six ancient chambers. Follow the clues, solve each puzzle, and uncover the final seal.</p>
+          <div class="bible-facts" aria-label="Fun facts about reading the Bible">
+            <div class="fact">
+              <strong>66 Books</strong>
+              <span>A whole library filled with history, poetry, letters, and adventure.</span>
+            </div>
+            <div class="fact">
+              <strong>Real Discovery</strong>
+              <span>Every story opens new characters, places, mysteries, and lessons.</span>
+            </div>
+            <div class="fact">
+              <strong>For Everyone</strong>
+              <span>It invites questions, thoughtful discussions, and lifelong learning.</span>
+            </div>
+          </div>
+          <div class="start-details" aria-label="Game details">
+            <span>Six chambers</span>
+            <span>Puzzles &amp; discovery</span>
+            <span>Play at your pace</span>
+          </div>
+          <p class="small-note"><span class="desktop-controls-hint">Main game controls: WASD to walk · Space to jump · Mouse to look · E to examine · Esc to pause</span><span class="touch-controls-hint">On phones: joystick to move · swipe to look · tap Jump or Examine</span></p>
+        </div>
+        <aside class="learning-panel" aria-label="Bible learning sections">
+          <button class="learning-card" id="open-fun-reading">
+            <span class="learning-icon">▶</span>
+            <span class="learning-copy">
+              <strong>How to Read the Bible the Fun Way</strong>
+              <span>Watch three short videos that make Bible reading engaging.</span>
+            </span>
+            <span class="learning-arrow">→</span>
+          </button>
+          <button class="learning-card" id="open-old-testament">
+            <span class="learning-icon">OT</span>
+            <span class="learning-copy">
+              <strong>What is the Old Testament?</strong>
+              <span>Explore its story in three easy parts.</span>
+            </span>
+            <span class="learning-arrow">→</span>
+          </button>
+          <button class="learning-card" id="open-new-testament">
+            <span class="learning-icon">NT</span>
+            <span class="learning-copy">
+              <strong>What is the New Testament?</strong>
+              <span>Explore Jesus and the early church in three parts.</span>
+            </span>
+            <span class="learning-arrow">→</span>
+          </button>
+        </aside>
+      </div>
+      <section class="start-menu" aria-label="Choose a game mode">
+        <div class="eyebrow">Your journey begins here</div>
+        <h2 class="menu-heading">Choose a challenge</h2>
+        <div class="mode-grid">
+          <button id="begin" class="mode-card">
+            <span class="mode-number">01 · Story adventure</span>
+            <strong>Main Game</strong>
+            <span>Explore six ancient chambers, solve puzzles, and find the final seal.</span>
+          </button>
+          <button id="open-memory" class="mode-card">
+            <span class="mode-number">02 · 5 minutes</span>
+            <strong>Memory Match</strong>
+            <span>Match all 40 cards (20 pairs).</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="learning-modal" class="screen hidden">
+    <div class="card">
+      <div class="learning-modal-head">
+        <div>
+          <div class="eyebrow" id="learning-eyebrow">Bible learning</div>
+          <h2 id="learning-title"></h2>
+        </div>
+        <button class="secondary" id="learning-close">Main Menu</button>
+      </div>
+      <p class="lead" id="learning-lead"></p>
+      <div id="learning-content"></div>
+    </div>
+  </div>
+  <div id="testament-quiz" class="screen hidden">
+    <div class="card">
+      <div class="testament-quiz-head">
+        <button class="secondary" id="testament-quiz-home">Main Menu</button>
+        <div class="eyebrow" id="testament-quiz-progress">Question 1 of 15</div>
+      </div>
+      <h2 id="testament-quiz-question"></h2>
+      <div class="quiz-progress-track" aria-hidden="true"><span id="testament-quiz-progress-fill"></span></div>
+      <div id="testament-quiz-options"></div>
+    </div>
+  </div>
+  <div id="memory" class="screen hidden">
+    <div class="card">
+      <div class="game-bar">
+        <button id="memory-home" class="secondary">Main Menu</button>
+        <div class="eyebrow" id="memory-status">5:00 remaining</div>
+        <button id="memory-reset" class="secondary">New Game</button>
+      </div>
+      <h2>Memory Match · 40 Cards</h2>
+      <div id="memory-grid"></div>
+    </div>
+  </div>
+  <div id="pause" class="screen hidden">
+    <div class="card">
+      <div class="pause-emblem" aria-hidden="true">Ⅱ</div>
+      <div class="eyebrow">The chambers are still</div>
+      <h2>Paused</h2>
+      <p class="lead">Your place is kept. Continue when you are ready.</p>
+      <button id="resume" class="primary">Return to the chambers</button>
+      <div class="pause-controls" aria-label="Game controls">
+        <span><kbd>W A S D</kbd> Walk</span>
+        <span><kbd>Space</kbd> Jump</span>
+        <span><kbd>Mouse</kbd> Look</span>
+        <span><kbd>E</kbd> Examine</span>
+      </div>
+      <p class="small-note touch-pause-note">Use the on-screen joystick to move, swipe to look, and tap the action buttons.</p>
+      <p class="small-note desktop-pause-note">Press Esc again whenever you need a pause.</p>
+    </div>
+  </div>
+  <div id="dialog" class="screen hidden">
+    <div class="card">
+      <div id="dialog-eyebrow" class="eyebrow">An inscription</div>
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-copy"></div>
+      <div id="choices"></div>
+      <button id="dialog-close" class="primary hidden">Close</button>
+    </div>
+  </div>
+  <div id="ending" class="screen hidden">
+    <div class="card">
+      <div class="eyebrow">Beyond the final chamber</div>
+      <h1>A garden of peace</h1>
+      <p class="lead">You made it through the chambers. The garden is yours to explore; look for the banner beyond the stairway.</p>
+      <button id="ending-close" class="primary">Explore the garden</button>
+    </div>
+  </div>
+  <div id="hud" class="hidden">
+    <div id="topline"><div id="room-name"></div><div id="inventory"></div></div>
+    <div id="crosshair"></div>
+    <div id="hint"></div>
+  </div>
+  <div id="touch-controls" aria-label="Touch game controls">
+    <button id="touch-pause" type="button" aria-label="Pause game">Pause</button>
+    <div id="touch-stick" role="application" aria-label="Move with the virtual joystick"><div id="touch-knob"></div></div>
+    <div id="touch-actions">
+      <button id="touch-jump" type="button" aria-label="Jump">Jump</button>
+      <button id="touch-examine" type="button" aria-label="Examine nearby object">Examine</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
+
+    const touchDevice = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    document.body.classList.toggle("touch-device", touchDevice);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x100f0c);
+    scene.fog = new THREE.FogExp2(0x100f0c, 0.009);
+    const PLAYER_EYE_HEIGHT = 1.9;
+    const PLAYER_HEIGHT = 2;
+    const PLAYER_RADIUS = .32;
+    const JUMP_SPEED = 5.8;
+    const GRAVITY = 17.5;
+    const camera = new THREE.PerspectiveCamera(73, innerWidth / innerHeight, 0.1, 150);
+    camera.position.set(0, PLAYER_EYE_HEIGHT, 5);
+    const renderer = new THREE.WebGLRenderer({ antialias: !touchDevice, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touchDevice ? .75 : 1));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.prepend(renderer.domElement);
+
+    const mats = {};
+    function stoneTexture(base, seed = 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 256, 256);
+      let n = seed;
+      const rand = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
+      for (let i = 0; i < 1450; i++) {
+        const shade = rand() > .53 ? 255 : 0;
+        ctx.fillStyle = `rgba(${shade},${shade},${shade},${rand() * .075})`;
+        const s = 1 + rand() * 7;
+        ctx.fillRect(rand() * 256, rand() * 256, s, s * (.5 + rand()));
+      }
+      for (let y = 0; y < 256; y += 64) {
+        ctx.strokeStyle = "rgba(12,10,8,.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+        for (let x = (y % 128 ? 0 : 55); x < 256; x += 112) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke();
+        }
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 1.5);
+      return texture;
+    }
+    function material(name, color, roughness = .92, opts = {}) {
+      if (!mats[name]) mats[name] = new THREE.MeshStandardMaterial({ color, roughness, ...opts });
+      return mats[name];
+    }
+    mats.wall = material("wall", 0x777064, .98, { map: stoneTexture("#777064", 41) });
+    mats.floor = material("floor", 0x555147, .98, { map: stoneTexture("#555147", 77) });
+    mats.darkStone = material("darkStone", 0x37362f, .98, { map: stoneTexture("#37362f", 101) });
+    mats.limestone = material("limestone", 0xa79778, .9, { map: stoneTexture("#a79778", 9) });
+    mats.gold = material("gold", 0xc49b50, .42, { metalness: .68 });
+    mats.bird = material("bird", 0xdac28c, .6, { metalness: .18, emissive: 0x50350d, emissiveIntensity: .35 });
+    mats.eagleGold = material("eagleGold", 0xc79a37, .3, { metalness: .76, emissive: 0x4b2f08, emissiveIntensity: .14 });
+    mats.linen = material("linen", 0xd3c5a5, .96);
+    mats.glass = material("glass", 0x9bd5ed, .12, { transparent: true, opacity: .2, metalness: .1, side: THREE.DoubleSide });
+    mats.crystal = material("crystal", 0xc8f3ff, .16, { metalness: .16, emissive: 0x509cc0, emissiveIntensity: .42 });
+    mats.gardenGrass = material("gardenGrass", 0x365735, .98, { map: stoneTexture("#365735", 123) });
+    mats.gardenPath = material("gardenPath", 0x9b8968, .94, { map: stoneTexture("#9b8968", 55) });
+    mats.gardenLeaf = material("gardenLeaf", 0x527342, .88, { emissive: 0x10220b, emissiveIntensity: .12 });
+    mats.gardenCloth = material("gardenCloth", 0x493872, .92);
+    mats.wood = material("wood", 0x4a2d18, .85, { map: stoneTexture("#4a2d18", 13) });
+    mats.iron = material("iron", 0x292a27, .58, { metalness: .74 });
+    mats.bone = material("bone", 0xb5a98e, .82);
+    mats.moss = material("moss", 0x417456, .85, { emissive: 0x15301d, emissiveIntensity: .65 });
+    mats.flame = new THREE.MeshBasicMaterial({ color: 0xff9a3c });
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    function box(parent, x, y, z, sx, sy, sz, mat, cast = true) {
+      const mesh = new THREE.Mesh(unitBox, mat);
+      mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
+      return mesh;
+    }
+    function cylinder(parent, x, y, z, rTop, rBottom, h, mat, segments = 12) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, segments), mat);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
+      return mesh;
+    }
+    function sphere(parent, x, y, z, sx, sy, sz, mat) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat);
+      mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); mesh.castShadow = true; parent.add(mesh);
+      return mesh;
+    }
+    function addText(parent, text, x, y, z, width, height, color = "#d1b875", bg = "rgba(0,0,0,0)") {
+      const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "42px Georgia, serif";
+      const words = text.split(" "); let line = "", lines = [];
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > 440 && line) { lines.push(line); line = word; } else line = test;
+      }
+      if (line) lines.push(line);
+      lines.slice(0, 4).forEach((value, i) => ctx.fillText(value, 256, 76 + i * 48));
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+      mesh.position.set(x, y, z); parent.add(mesh); return mesh;
+    }
+
+    const roomNames = ["The Outer Courtyard", "The Tomb Room", "The Dark Catacomb", "The Chamber of the Ark", "The Flooded Crypt", "The Final Sanctuary", "The Garden Beyond"];
+    const roomCenters = [0, 20, 40, 60, 80, 100];
+    const roomGroups = [];
+    const roomLighting = Array.from({ length: 6 }, () => []);
+    const playerColliders = Array.from({ length: 6 }, () => []);
+    const doors = Array.from({ length: 6 }, () => []);
+    const doorAnimations = [];
+    const flickers = [];
+    const interactables = [];
+    const roomPromptSprites = Array.from({ length: 6 }, () => []);
+    const dust = [];
+    let activeRoom = 0, started = false, won = false, dialogOpen = false;
+    let jumpOffset = 0, jumpVelocity = 0;
+    let opened = [false, false, false, false, false, false];
+    let courtyardClueFound = false, firstDoorQuestionIndex = 0, gardenReached = false;
+    let playerGroundY = 0;
+    let keys = new Set();
+    let touchMoveX = 0, touchMoveY = 0, touchPaused = false;
+    let yaw = 0, pitch = 0;
+    let audioContext = null, masterGain = null;
+    const inventory = [];
+    const labels = ["Stone inscription", "Burial scroll", "Clay lamp", "Ark reliquary", "The old well", "Sanctuary altar"];
+
+    scene.add(new THREE.HemisphereLight(0xd8c9a8, 0x393126, .9));
+    const ambient = new THREE.AmbientLight(0xb39a72, .42);
+    scene.add(ambient);
+
+    function makePillar(group, x, z, tall = 5.3, dark = false) {
+      const stone = dark ? mats.darkStone : mats.limestone;
+      cylinder(group, x, tall / 2, z, .62, .78, tall, stone, 12);
+      cylinder(group, x, .28, z, .94, .94, .46, mats.wall, 8);
+      cylinder(group, x, tall - .22, z, .95, .72, .44, mats.limestone, 8);
+      cylinder(group, x, tall + .06, z, .78, .78, .22, stone, 8);
+      for (let i = 0; i < 4; i++) {
+        const groove = cylinder(group, x, 1 + i * 1.06, z, .635, .635, .045, mats.darkStone, 12);
+        groove.material = dark ? mats.wall : mats.darkStone;
+      }
+      addText(group, "שָׁלוֹם  ·  𐤀  ·  ✧", x, 3.3, z + .645, 1.2, .5, dark ? "#9ba883" : "#bfa66b");
+    }
+    function makeTorch(group, x, y, z, warm = true) {
+      const holder = new THREE.Group(); holder.position.set(x, y, z); group.add(holder);
+      box(holder, 0, -.38, 0, .16, .72, .16, mats.wood);
+      cylinder(holder, 0, .03, 0, .19, .16, .14, mats.iron, 8);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(.12, .42, 7), mats.flame);
+      flame.position.y = .34; holder.add(flame);
+      const light = new THREE.PointLight(warm ? 0xffbd55 : 0x7592a1, warm ? 3 : .8, warm ? 10 : 6, 2);
+      light.position.set(0, .45, .05); holder.add(light);
+      flickers.push({ light, flame, phase: Math.random() * 10, base: warm ? 2.2 : .8, room: activeRoom });
+      return holder;
+    }
+    function makeEagleSculpture(parent, x, y, z, direction) {
+      const eagle = new THREE.Group();
+      eagle.position.set(x, y, z);
+      parent.add(eagle);
+      sphere(eagle, 0, .62, 0, .38, .44, .7, mats.eagleGold);
+      sphere(eagle, 0, 1.1, direction * .36, .28, .3, .32, mats.eagleGold);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(.14, .34, 7), mats.gold);
+      beak.position.set(0, 1.03, direction * .67);
+      beak.rotation.x = direction * Math.PI / 2;
+      eagle.add(beak);
+      for (const side of [-1, 1]) {
+        const wing = sphere(eagle, side * .62, .83, -.02, .68, .14, .48, mats.eagleGold);
+        wing.rotation.z = side * -.16;
+        for (let feather = 0; feather < 4; feather++) {
+          const plume = sphere(eagle, side * (.8 + feather * .18), .68 - feather * .035, direction * -.08, .3, .07, .12, mats.gold);
+          plume.rotation.z = side * -.1;
+        }
+        cylinder(eagle, side * .2, .24, direction * .12, .075, .085, .42, mats.gold, 8);
+        for (let talon = -1; talon <= 1; talon++) {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(.045, .18, 6), mats.iron);
+          claw.position.set(side * .2, .04, direction * (.22 + talon * .09));
+          claw.rotation.x = Math.PI;
+          eagle.add(claw);
+        }
+      }
+      for (let feather = -1; feather <= 1; feather++) {
+        const tail = box(eagle, feather * .14, .55, -direction * .68, .12, .09, .52, mats.gold);
+        tail.rotation.y = feather * .16;
+      }
+    }
+    function makeLionSculpture(parent, x, z, direction) {
+      const lion = new THREE.Group();
+      lion.position.set(x, 0, z);
+      lion.rotation.y = direction * Math.PI / 2;
+      parent.add(lion);
+      box(lion, 0, .28, 0, 1.25, .48, 1.1, mats.darkStone);
+      sphere(lion, 0, 1.05, 0, .48, .62, .7, mats.limestone);
+      sphere(lion, 0, 1.58, .42, .4, .42, .38, mats.gold);
+      sphere(lion, 0, 1.6, .69, .25, .22, .2, mats.limestone);
+      for (const side of [-1, 1]) {
+        sphere(lion, side * .28, 1.84, .39, .17, .18, .16, mats.gold);
+        sphere(lion, side * .14, 1.63, .85, .045, .05, .035, mats.iron);
+        const leg = cylinder(lion, side * .28, .58, .42, .13, .16, .8, mats.limestone, 8);
+        leg.rotation.x = -.12;
+        sphere(lion, side * .28, .2, .54, .17, .12, .23, mats.limestone);
+        const rearLeg = cylinder(lion, side * .34, .58, -.37, .16, .18, .78, mats.limestone, 8);
+        rearLeg.rotation.x = .18;
+      }
+      const tail = cylinder(lion, 0, .7, -.63, .08, .1, .6, mats.gold, 7);
+      tail.rotation.x = Math.PI / 2;
+      sphere(lion, 0, .7, -.94, .13, .12, .15, mats.gold);
+    }
+    function makePharaohSculpture(parent, x, z) {
+      const statue = new THREE.Group();
+      statue.position.set(x, 0, z);
+      parent.add(statue);
+      box(statue, 0, .24, 0, 1.25, .48, 1.05, mats.darkStone);
+      box(statue, 0, 1.25, 0, .76, 1.65, .56, mats.limestone);
+      cylinder(statue, 0, 1.95, 0, .42, .48, .18, mats.gold, 10);
+      sphere(statue, 0, 2.22, 0, .39, .46, .35, mats.bone);
+      box(statue, 0, 2.63, -.02, .86, .28, .62, mats.gold);
+      for (const side of [-1, 1]) {
+        const headdress = box(statue, side * .36, 2.05, -.02, .22, .82, .58, mats.gold);
+        headdress.rotation.z = side * -.08;
+        for (let stripe = 0; stripe < 3; stripe++) {
+          box(statue, side * .37, 1.82 + stripe * .2, .29, .23, .035, .025, stripe % 2 ? mats.limestone : mats.iron, false);
+        }
+        box(statue, side * .27, .3, .04, .26, .6, .32, mats.gold);
+      }
+      box(statue, 0, 1.05, .31, .12, .42, .06, mats.gold);
+      sphere(statue, 0, 2.24, .33, .045, .045, .025, mats.iron);
+      const staff = cylinder(statue, -.68, 1.55, .1, .055, .055, 2.8, mats.gold, 8);
+      staff.rotation.z = -.04;
+      const crook = new THREE.Mesh(new THREE.TorusGeometry(.18, .045, 7, 12, Math.PI), mats.gold);
+      crook.position.set(-.68, 3.05, .1);
+      crook.rotation.z = Math.PI;
+      statue.add(crook);
+    }
+    function makeInteractionPrompt() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 128;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "rgba(19, 15, 24, .94)";
+      context.strokeStyle = "rgba(219, 188, 125, .95)";
+      context.lineWidth = 6;
+      context.beginPath();
+      context.roundRect(8, 8, 496, 112, 28);
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#f4e8ca";
+      context.font = "bold 36px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(touchDevice ? "TAP TO EXAMINE" : "Press E to examine", 256, 64);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+      sprite.scale.set(2.35, .59, 1);
+      sprite.renderOrder = 10;
+      sprite.visible = false;
+      return sprite;
+    }
+    function wallWithDoor(group, x, z, side, isBoundary = true) {
+      const thickness = .65, wallHeight = 10.2;
+      const center = roomCenters[activeRoom];
+      const sideX = side === "west" ? center - 10 : center + 10;
+      const isGardenExit = side === "east" && activeRoom === 5;
+      if (!isBoundary && !isGardenExit) {
+        box(group, sideX, wallHeight / 2, 0, thickness, wallHeight, 18, mats.wall);
+        return;
+      }
+      const finalGate = isGardenExit;
+      const openingHalf = finalGate ? 3.8 : 2.8;
+      const openingHeight = finalGate ? 9 : 7.3;
+      const sideLength = 9 - openingHalf;
+      for (const zSign of [-1, 1]) {
+        box(group, sideX, wallHeight / 2, zSign * (openingHalf + sideLength / 2), thickness, wallHeight, sideLength, mats.wall);
+      }
+      box(group, sideX, openingHeight + (wallHeight - openingHeight) / 2, 0, thickness, wallHeight - openingHeight, openingHalf * 2, mats.wall);
+      for (const zSign of [-1, 1]) {
+        const postZ = zSign * (openingHalf + .28);
+        box(group, sideX, openingHeight / 2, postZ, .95, openingHeight, .52, mats.limestone);
+        box(group, sideX, openingHeight + .28, postZ, 1.1, .55, .66, mats.limestone);
+      }
+      for (const zSign of [-1, 1]) {
+        const perchZ = zSign * (openingHalf + .85);
+        const insideX = sideX + (side === "east" ? -1 : 1);
+        if (!finalGate) makeTorch(group, sideX, 3.15, zSign * 4.8, true);
+        box(group, insideX, 1.42, perchZ, 1.45, .45, 1.25, mats.limestone);
+        makeEagleSculpture(group, insideX, 1.68, perchZ, -zSign);
+      }
+      const doorIndex = side === "east" ? activeRoom : activeRoom - 1;
+      if (doorIndex < 0 || doorIndex >= doors.length) return;
+      const door = new THREE.Group(); door.position.set(sideX, 0, 0); group.add(door);
+      doors[doorIndex].push(door);
+      if (!opened[doorIndex]) {
+        const doorHeight = finalGate ? 8.9 : 6.8;
+        const doorWidth = openingHalf * 2 - .12;
+        if (finalGate) {
+          const whiteLight = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+          const goldLight = new THREE.MeshBasicMaterial({ color: 0xffd57a });
+          for (const zSign of [-1, 1]) {
+            box(group, sideX - .48, openingHeight / 2, zSign * (openingHalf - .18), .12, openingHeight - .3, .12, whiteLight, false);
+            box(group, sideX - .51, .65, zSign * (openingHalf - .18), .2, .14, .2, goldLight, false);
+            const light = new THREE.PointLight(0xfff2d1, 2.2, 12, 1.8);
+            light.position.set(sideX - .8, 4.4, zSign * (openingHalf - .2));
+            group.add(light);
+          }
+          const crown = new THREE.PointLight(0xffd98a, 2.5, 14, 1.6);
+          crown.position.set(sideX - .5, 8.4, 0);
+          group.add(crown);
+        }
+        const isWood = doorIndex === 0;
+        const leafMaterial = finalGate ? mats.wood : isWood ? mats.wood : mats.darkStone;
+        box(door, 0, doorHeight / 2, 0, finalGate ? .72 : .5, doorHeight, doorWidth, leafMaterial);
+        for (let i = -2; i <= 2; i++) {
+          box(door, finalGate ? .39 : isWood ? .29 : .28, doorHeight / 2, i * doorWidth / 5.1, .16, doorHeight, .16, mats.iron);
+        }
+        box(door, finalGate ? .48 : .38, doorHeight / 2, 0, .14, .16, doorWidth * .88, mats.gold);
+        if (finalGate) {
+          for (const zSign of [-1, 1]) {
+            box(door, .5, doorHeight / 2, zSign * (openingHalf - .42), .08, doorHeight - .6, .08, mats.gold);
+          }
+          addText(door, "✧  THE GARDEN  ✧", .4, doorHeight / 2, 0, 4.5, .7, "#f7e6bd");
+        } else {
+          addText(door, ["✧  EAST  ✧", "✧  LAMB  ✧", "✧  OIL  ✧", "✧  MANNA  ✧", "✧  OLIVE  ✧"][doorIndex], .42, doorHeight / 2 + .4, 0, 2.2, .5);
+          for (const face of [-1, 1]) {
+            const handleZ = doorWidth * .27;
+            box(door, face * .29, doorHeight / 2, handleZ, .06, .82, .3, mats.iron, false);
+            for (const y of [doorHeight / 2 - .3, doorHeight / 2 + .3]) {
+              cylinder(door, face * .38, y, handleZ, .055, .055, .2, mats.gold, 10).rotation.z = Math.PI / 2;
+            }
+            cylinder(door, face * .49, doorHeight / 2, handleZ, .075, .075, .66, mats.gold, 12);
+            sphere(door, face * .49, doorHeight / 2 - .33, handleZ, .08, .08, .08, mats.gold);
+            sphere(door, face * .49, doorHeight / 2 + .33, handleZ, .08, .08, .08, mats.gold);
+          }
+        }
+        doorAnimations.push({ door, start: 0, from: 0, to: finalGate ? 9.2 : 7.2, duration: finalGate ? 3.2 : 2.2, active: false });
+      }
+    }
+    function makeRoom(index) {
+      activeRoom = index;
+      const center = roomCenters[index], group = new THREE.Group();
+      roomGroups[index] = group;
+      group.position.x = 0;
+      scene.add(group);
+      const floorMat = index === 2 ? mats.darkStone : mats.floor;
+      box(group, center, -.3, 0, 20, .6, 18, floorMat);
+      box(group, center, 10.15, 0, 20, .55, 18, mats.darkStone);
+      box(group, center, 5.1, -8.85, 20, 10, .55, mats.wall);
+      box(group, center, 5.1, 8.85, 20, 10, .55, mats.wall);
+      for (const x of [center - 7.5, center - 2.5, center + 2.5, center + 7.5]) {
+        box(group, x, 9.5, -8.5, .28, .5, .8, mats.limestone);
+        box(group, x, 9.5, 8.5, .28, .5, .8, mats.limestone);
+      }
+      wallWithDoor(group, 0, 0, "west", index > 0);
+      wallWithDoor(group, 0, 0, "east", index < 5);
+      const warm = index === 0 || index === 3 || index === 5;
+      const base = index === 2 ? 0x29302a : index === 4 ? 0x343a36 : warm ? 0x765234 : 0x49443a;
+      const roomLight = new THREE.PointLight(base, index === 2 ? 10 : index === 4 ? 11 : index === 0 ? 24 : warm ? 17 : 11, index === 0 ? 34 : 27, index === 0 ? 1.15 : 1.4);
+      roomLight.position.set(center, index === 3 ? 5.7 : 5.2, 0); scene.add(roomLight); roomLighting[index].push(roomLight);
+      cylinder(group, center, 9.65, 0, .2, .28, .12, mats.gold, 8);
+      sphere(group, center, 9.43, 0, .14, .18, .14, mats.flame);
+      const ceilingLight = new THREE.PointLight(0xffc45c, 3.2, 18, 1.8);
+      ceilingLight.position.set(center, 9.05, 0); group.add(ceilingLight);
+      for (const z of [-5, 5]) {
+        const fill = new THREE.PointLight(warm ? 0xffd18a : 0xffdca3, index === 2 || index === 4 ? 5 : 4, 17, 1.5);
+        fill.position.set(center, 3.8, z);
+        scene.add(fill); roomLighting[index].push(fill);
+      }
+      if (index !== 2 && index !== 4) {
+        for (const z of [-6.4, 6.4]) {
+          makePillar(group, center - 6, z, 5.1, index === 5);
+          makePillar(group, center + 6, z, 5.1, index === 5);
+        }
+      }
+      for (const z of [-8.05, 8.05]) makeTorch(group, center, 3.2, z, true);
+      for (let i = 0; i < 14; i++) {
+        const x = center - 8 + Math.random() * 16;
+        const y = 2 + Math.random() * 4.3;
+        const z = -7.5 + Math.random() * 15;
+        const g = new THREE.SphereGeometry(.018 + Math.random() * .025, 5, 4);
+        const p = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: index === 2 ? 0x83a77b : 0xd5b87c, transparent: true, opacity: .36 }));
+        p.position.set(x, y, z); scene.add(p);
+        dust.push({ mesh: p, homeY: y, phase: Math.random() * Math.PI * 2, room: index });
+      }
+      if (index === 0) buildCourtyard(group, center);
+      if (index === 1) buildTomb(group, center);
+      if (index === 2) buildCatacomb(group, center);
+      if (index === 3) buildArk(group, center);
+      if (index === 4) buildFlood(group, center);
+      if (index === 5) buildSanctuary(group, center);
+    }
+    function addInteractable(id, title, x, y, z, radius, action, prompt, color = 0xc59b52) {
+      const glow = new THREE.PointLight(color, .5, 2.8, 2);
+      glow.position.set(x, y + .25, z); scene.add(glow); roomLighting[activeRoom].push(glow);
+      const promptSprite = makeInteractionPrompt();
+      promptSprite.position.set(x + .85, y + 1.1, z);
+      scene.add(promptSprite);
+      roomPromptSprites[activeRoom].push(promptSprite);
+      interactables.push({ id, title, position: new THREE.Vector3(x, y, z), radius, action, prompt, glow, promptSprite, room: activeRoom });
+    }
+    function buildCourtyard(g, c) {
+      for (const [x, z] of [[c - 5.5, -5.8], [c + 5.5, -5.8], [c - 5.5, 5.8], [c + 5.5, 5.8]]) {
+        makeTorch(g, x, 3.1, z, true);
+        const yellowGlow = new THREE.PointLight(0xffc45c, 3.2, 7.5, 1.7);
+        yellowGlow.position.set(x, 3.1, z);
+        g.add(yellowGlow);
+      }
+      for (let i = 0; i < 5; i++) {
+        box(g, c - 7 + i * 3.5, 0.025, -2.7, 3.32, .05, 3.1, i % 2 ? mats.wall : mats.limestone, false);
+      }
+      for (const x of [c - 4.8, c + 1.8]) {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.28, 1.35, 6.4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xe7c783, transparent: true, opacity: .055, side: THREE.DoubleSide, depthWrite: false }));
+        shaft.position.set(x, 3.35, -1.6); g.add(shaft);
+      }
+      for (const z of [-8.05, 8.05]) {
+        for (let i = 0; i < 3; i++) {
+          addText(g, ["שָׁלוֹם", "𐤀 𐤁 𐤂", "✧  ·  ✧"][i], c - 6 + i * 6, 4.8, z, 3.4, .72, "#c6ad75", "rgba(35,29,20,.36)");
+        }
+      }
+      box(g, c - 2.4, 1.25, -5.95, 2.8, 2.5, .45, mats.limestone);
+      addText(g, "The sea yielded a path at first light. Follow the direction of the rising sun.", c - 2.4, 1.46, -5.68, 2.35, 1.1, "#d4c393", "rgba(24,22,18,.62)");
+      const looseStone = box(g, c + 5.2, .5, 5.2, 1.3, 1, 1.25, mats.limestone);
+      let stoneShifted = false;
+      addInteractable("loose-stone", "The movable courtyard stone", c + 5.2, .5, 5.2, 2.8, () => {
+        if (!stoneShifted) {
+          stoneShifted = true;
+          looseStone.position.x += 1.35;
+          refreshPlayerCollider(looseStone);
+          showNote("A Stone Moved Aside", "The block scrapes across the flagstones, exposing a small carving: a path opens toward the light of morning.", "The old stone has shifted.");
+        } else showNote("The Carving Beneath the Stone", "The carving shows a path opening toward the morning sun.", "The stone has already been moved.");
+      }, "Shift the loose stone.");
+      cylinder(g, c + 4.4, .55, 2.1, .55, .65, 1.1, mats.darkStone, 8);
+      addText(g, "𐤀  ·  שָׁלוֹם", c + 4.4, 1.25, 2.65, 2.3, .42);
+      addInteractable("tablet", "The stone tablet", c - 2.4, 1.5, -4.8, 3, () => puzzle(
+        "The First Direction",
+        "In Exodus 14, what did Moses stretch out over the sea before the Israelites crossed on dry ground?",
+        ["His staff", "The Ark of the Covenant", "A sling"],
+        "His staff",
+        -1,
+        "A memory stirs in the stone.",
+        null,
+        () => {
+          courtyardClueFound = true;
+          showNote("A Clue to the First Door", "Moses stretched out his staff over the sea, and the waters parted. The monumental door is straight ahead to the east, between the golden eagle guardians. Examine it when you are ready.", "The door still needs two answers before it will open.");
+        }
+      ));
+      addInteractable("courtyard-door", "The monumental east door", c + 8.7, 2.6, 0, 3.4, () => {
+        if (!courtyardClueFound) {
+          showNote("The Monumental East Door", "A carved tablet elsewhere in this courtyard may reveal the clue to this door.", "The door remains sealed.");
+          return;
+        }
+        askFirstDoorQuestion(0);
+      }, "Examine the monumental door.");
+      box(g, c + 6.7, 1.4, -2.3, .25, 2.5, .25, mats.iron);
+      sphere(g, c + 6.7, 2.8, -2.3, .34, .2, .34, mats.gold);
+      addInteractable("lever0", "The courtyard lever", c + 6.7, 2.8, -2.3, 2.7, () => showNote("The Iron Lever", "A stone pin holds the lever fast. The tablet nearby may explain what must be understood before the passage can open.", "The lever will not move yet."));
+      for (const [x, z, facing] of [[c - 6.8, -1.2, .12], [c + 6.8, 1.2, -.12]]) {
+        box(g, x, .2, z, 1.45, .4, 1.05, mats.darkStone);
+        const mummy = new THREE.Group();
+        mummy.position.set(x, 0, z);
+        mummy.rotation.y = facing;
+        g.add(mummy);
+        box(mummy, 0, 1.35, 0, .72, 2.1, .48, mats.linen);
+        cylinder(mummy, 0, .38, 0, .32, .39, .48, mats.gold, 8);
+        sphere(mummy, 0, 2.56, 0, .4, .48, .38, mats.bone);
+        box(mummy, 0, 2.97, -.02, .72, .17, .54, mats.gold);
+        for (const side of [-1, 1]) {
+          const arm = box(mummy, side * .43, 1.52, .03, .24, 1.18, .34, mats.linen);
+          arm.rotation.z = side * -.18;
+        }
+        for (let i = 0; i < 9; i++) {
+          const wrap = box(mummy, 0, .58 + i * .22, .255, .76 - i * .025, .09, .055, i % 3 === 0 ? mats.gold : mats.bone);
+          wrap.rotation.z = (i % 2 ? 1 : -1) * .1;
+        }
+        for (const side of [-1, 1]) {
+          const eye = sphere(mummy, side * .13, 2.61, .34, .05, .065, .035, mats.iron);
+          eye.material = mats.eagleGold;
+        }
+        box(mummy, 0, 2.28, .34, .12, .38, .08, mats.gold);
+        for (const side of [-1, 1]) {
+          const hangingLinen = box(mummy, side * .3, 2.18, -.03, .18, .64, .48, mats.linen);
+          hangingLinen.rotation.z = side * .12;
+        }
+        const mummyGlow = new THREE.PointLight(0xe4b45e, 1.5, 4.5, 2);
+        mummyGlow.position.set(x, 1.8, z);
+        g.add(mummyGlow);
+      }
+    }
+    function buildTomb(g, c) {
+      for (const x of [c - 6, c, c + 6]) {
+        box(g, x, .32, -3.1, 3.6, .64, 2.2, mats.limestone);
+        box(g, x, .69, -3.1, 3.9, .12, 2.45, mats.wall);
+        box(g, x + .2, .79, -3.1, 3.8, .08, 2.4, mats.darkStone);
+      }
+      box(g, c, .89, -3.1, 2.6, .08, 1.7, mats.wood);
+      const keyRing = new THREE.Mesh(new THREE.TorusGeometry(.17, .045, 7, 12), mats.gold);
+      keyRing.position.set(c + .8, 1.05, -3.1); g.add(keyRing);
+      const keyStem = cylinder(g, c + .35, 1.05, -3.1, .055, .055, .8, mats.gold, 8);
+      keyStem.rotation.z = Math.PI / 2;
+      box(g, c + .06, 1.05, -3.1, .12, .12, .14, mats.gold);
+      box(g, c + .46, .92, -3.1, .12, .17, .13, mats.gold);
+      box(g, c + .62, .92, -3.1, .12, .17, .13, mats.gold);
+      box(g, c - .95, .65, -1.55, 1.05, .09, .35, mats.bone);
+      cylinder(g, c - 1.48, .65, -1.55, .09, .09, .42, mats.gold, 8).rotation.z = Math.PI / 2;
+      cylinder(g, c - .42, .65, -1.55, .09, .09, .42, mats.gold, 8).rotation.z = Math.PI / 2;
+      const mummy = new THREE.Group(); mummy.position.set(c, .92, -3.1); g.add(mummy);
+      const body = cylinder(mummy, 0, .1, 0, .34, .42, 1.2, mats.bone, 8); body.rotation.z = Math.PI / 2;
+      sphere(mummy, .73, .1, 0, .22, .24, .24, mats.bone);
+      for (let i = 0; i < 9; i++) {
+        const wrap = box(mummy, -.38 + i * .1, .12 + Math.sin(i * 2) * .06, .23, .09, .64, .04, i % 3 ? mats.bone : mats.gold);
+        wrap.rotation.z = (i % 2 ? 1 : -1) * .16;
+      }
+      for (let i = 0; i < 9; i++) {
+        const tx = c - 8 + (i % 5) * 4;
+        addText(g, ["𓂀  ✧", "☼ 𐤀", "𓆣  ·  שָׁלוֹם"][i % 3], tx, 3.6 + (i % 2) * .65, 8.54, 2.8, .55, "#a98b56", "rgba(26,22,17,.4)");
+      }
+      makePharaohSculpture(g, c + 7, -5.8);
+      for (const x of [c - 7.5, c + 7.5]) {
+        box(g, x, .04, 4.3, 2.6, .08, 2.4, mats.darkStone);
+        box(g, x, .1, 4.3, .5, .12, .5, mats.gold);
+      }
+      addText(g, "THE WAY IS GUARDED BY THE LAMB", c, 4.1, 8.52, 7.5, .55, "#ae9868");
+      addInteractable("scroll", "The burial scroll", c, 1.6, -1.5, 3.1, () => showNote("The Burial Scroll", "The old linen is carefully folded around a short verse: “Behold the Lamb.” Three worn pressure stones bear the marks of a lion, a lamb, and a dove.", "A patient hand has left a clue."));
+      addInteractable("plates", "The pressure stones", c, .25, 4.3, 3.2, () => puzzle("The Tomb Seal", "A line on the wall reads: “The way is guarded by the one who bears no crown.” Which carved pressure stone completes the sequence?", ["Lion", "Lamb", "Dove"], "Lamb", 1, "The correct stone settles with a deep click. A concealed key glints in the dust.", () => addItem("Bronze key")));
+    }
+    function buildCatacomb(g, c) {
+      for (const z of [-6, 0, 6]) {
+        box(g, c - 7.5, 3, z, 1.2, 4.8, 2.8, mats.darkStone);
+        box(g, c + 7.5, 3, z, 1.2, 4.8, 2.8, mats.darkStone);
+        for (const side of [-1, 1]) {
+          box(g, c + side * 8.05, 2.9, z, .1, 2.3, 1.3, mats.iron);
+          sphere(g, c + side * 8.05, 3.5, z, .23, .31, .23, mats.bone);
+          sphere(g, c + side * 8.05, 3.5, z + .25, .055, .055, .055, mats.gold);
+        }
+      }
+      for (let i = 0; i < 18; i++) {
+        const x = c - 8 + Math.random() * 16, z = -7.8 + Math.random() * 15.6;
+        sphere(g, x, .18 + Math.random() * .5, z, .1 + Math.random() * .2, .12, .1, i % 3 ? mats.bone : mats.wood);
+      }
+      for (let i = 0; i < 7; i++) {
+        const x = c - 7 + i * 2.3;
+        const web = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.4), new THREE.MeshBasicMaterial({ color: 0xaaa18d, transparent: true, opacity: .13, side: THREE.DoubleSide }));
+        web.position.set(x, 5.6, i % 2 ? -7.7 : 7.7); g.add(web);
+      }
+      for (const x of [c - 6, c + 6]) {
+        for (const z of [-7.8, 7.8]) {
+          const patch = new THREE.Mesh(new THREE.CircleGeometry(.55, 8), mats.moss);
+          patch.rotation.x = -Math.PI / 2; patch.position.set(x, .012, z); g.add(patch);
+        }
+      }
+      makeTorch(g, c - 8, 2.6, 0, true); makeTorch(g, c + 8, 2.6, 0, true);
+      addText(g, "KEEP A LIGHT WITHIN", c, 4, 8.5, 5.5, .5, "#97a282");
+      cylinder(g, c + 3.4, .82, -1.6, .7, .56, 1.55, mats.wood, 10);
+      cylinder(g, c + 3.4, 1.63, -1.6, .36, .34, .18, mats.iron, 10);
+      for (const side of [-1, 1]) {
+        box(g, c + 3.4 + side * .46, 1.95, -1.6, .065, .8, .065, mats.gold);
+        box(g, c + 3.4, 2.35, -1.6 + side * .46, .065, .8, .065, mats.gold);
+        box(g, c + 3.4 + side * .46, 1.95, -1.6, .035, .68, .84, mats.glass, false);
+      }
+      box(g, c + 3.4, 1.95, -1.21, .84, .68, .035, mats.glass, false);
+      box(g, c + 3.4, 2.35, -1.6, .98, .065, .065, mats.gold);
+      box(g, c + 3.4, 1.55, -1.6, .98, .065, .065, mats.gold);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(.38, 0), mats.crystal);
+      crystal.position.set(c + 3.4, 1.97, -1.6);
+      g.add(crystal);
+      const glassFront = box(g, c + 3.4, 1.95, -1.99, .84, .68, .035, mats.glass, false);
+      glassFront.userData.noPlayerCollision = true;
+      makeLionSculpture(g, c - 5.2, -1.4, 1);
+      makeLionSculpture(g, c + 5.2, 1.4, -1);
+      addInteractable("diamond", "The diamond in its glass cage", c + 3.4, 1.95, -1.6, 3.2, () => puzzle("The Diamond's Riddle", "In Matthew 13:45–46, what does the merchant sell everything to buy after finding it?", ["A pearl of great value", "A field of wheat", "A jar of olive oil"], "A pearl of great value", 2, "The glass cage releases with a bright chime. The doorway opens.", () => addItem("The diamond seal")));
+      addInteractable("catacomb-whisper", "The carved warning", c - 3.2, 2.5, 5.8, 2.5, () => showNote("A Warning in the Dark", "The worn letters are difficult to read: “Let the lamp be tended; do not mistake the shadow for the way.” Beyond them, a little green moss clings to the stone.", "The passage is quiet again."));
+    }
+    function buildArk(g, c) {
+      for (const x of [c - 4.8, c + 4.8]) {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.32, 1.45, 6.4, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false }));
+        shaft.position.set(x, 3.35, 1.8); g.add(shaft);
+      }
+      cylinder(g, c, .25, 0, 4.1, 4.1, .5, mats.darkStone, 32);
+      cylinder(g, c, .55, 0, 3.5, 3.5, .2, mats.gold, 32);
+      box(g, c, 1.35, 0, 4.2, 1.55, 1.35, mats.wood);
+      box(g, c, 2.08, 0, 4.35, 1.68, .18, mats.gold);
+      box(g, c, 2.17, 0, 0, 4.45, .13, mats.gold);
+      for (const z of [-1.6, 1.6]) {
+        const wing = box(g, c, 2.8, z, .28, 1.4, .12, mats.gold);
+        wing.rotation.x = z < 0 ? -.57 : .57;
+        sphere(g, c, 3.42, z * .68, .26, .32, .24, mats.gold);
+      }
+      for (const z of [-1.9, 1.9]) cylinder(g, c, 1.2, z, .11, .11, 4.9, mats.gold, 8).rotation.y = Math.PI / 2;
+      const glow = new THREE.PointLight(0xffc963, 4.5, 12, 1.5); glow.position.set(c, 3.2, 0); scene.add(glow); roomLighting[activeRoom].push(glow);
+      for (let i = 0; i < 5; i++) {
+        const mural = box(g, c - 7 + i * 3.5, 3.8, -8.47, 2.7, 2.2, .12, i % 2 ? mats.darkStone : mats.limestone);
+        addText(g, ["EXODUS", "THE SEA", "SINAI", "MANNA", "COVENANT"][i], mural.position.x, 3.8, -8.38, 2.35, .9, "#dfc681", "rgba(33,28,21,.58)");
+        if (i === 1) {
+          for (const x of [c - 4, c - 2.6, c + 2.6, c + 4]) box(g, x, 3.25, -8.3, .11, 1.1, .1, mats.gold);
+        }
+      }
+      for (const x of [c - 7.5, c + 7.5]) {
+        box(g, x, 3.6, 8.35, 1.4, 4, .28, mats.limestone);
+        addText(g, "✧  שָׁלוֹם  ✧", x, 4.15, 8.17, 1.7, .5);
+      }
+      addInteractable("ark", "The Ark and its murals", c, 1.2, 3.7, 4.2, () => puzzle("The Manna Reliquary", "The murals tell of the journey through the wilderness. Which sacred provision was gathered there each morning?", ["Manna", "Olive oil", "A bronze serpent"], "Manna", 3, "The reliquary glows brighter. A golden latch releases the passage onward.", () => addItem("Golden thread")));
+    }
+    function buildFlood(g, c) {
+      box(g, c, .09, 0, 18.8, .08, 16.8, mats.darkStone, false);
+      const waterGeo = new THREE.PlaneGeometry(18.5, 9.5, 1, 1);
+      const waterMat = new THREE.ShaderMaterial({
+        transparent: true, uniforms: { time: { value: 0 } },
+        vertexShader: "varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader: "uniform float time; varying vec2 vUv; void main(){float wave=sin(vUv.x*38.0+time*1.1)*sin(vUv.y*23.0-time*.8); float glint=smoothstep(.72,.98,wave); vec3 deep=vec3(.035,.075,.078); vec3 col=mix(deep,vec3(.48,.37,.22),glint*.28); gl_FragColor=vec4(col,.82);}"
+      });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.rotation.x = -Math.PI / 2; water.position.set(c, .19, 3.6); g.add(water);
+      scene.userData.water = waterMat;
+      for (let i = 0; i < 6; i++) box(g, c - 7.5 + i * 3, .13 + i * .12, -3.5, 2.6, .26, 2.1, mats.limestone);
+      cylinder(g, c, .77, 2.6, 1.8, 2.1, 1.45, mats.wall, 16);
+      cylinder(g, c, 1.53, 2.6, 2, 1.8, .18, mats.darkStone, 16);
+      cylinder(g, c, 2.18, 2.6, .075, .075, 2.7, mats.iron, 8);
+      const chain = cylinder(g, c, 2.05, 2.6, .045, .045, 2.9, mats.iron, 6); chain.rotation.z = .1;
+      box(g, c, .75, 2.6, .7, .45, .7, mats.gold);
+      addText(g, "NOAH'S ARK  ·  THE PROMISE", c, 4.25, 8.48, 7.5, .6, "#a99c77");
+      box(g, c - 5, 3.4, -8.42, 4.8, 2.8, .15, mats.darkStone);
+      addText(g, "A great vessel rests above the waters; a branch marks the returning hope.", c - 5, 3.55, -8.3, 4.3, 1.5, "#c2a876", "rgba(24,26,23,.68)");
+      addInteractable("lever", "The chain lever", c + 5.2, 1.55, -2.6, 3, () => {
+        showNote("The Chain Is Released", "The rusted lever moves only after a firm pull. With a heavy clank, the chain lowers a small sealed vessel within reach.", "The water ripples around the old well.");
+        inventory.includes("Well lever") || addItem("Well lever");
+      }, "Pull the well lever.");
+      addInteractable("well", "The well's hanging vessel", c, 1.8, 2.6, 3.5, () => {
+        if (!inventory.includes("Well lever")) return showNote("The Vessel Above the Well", "The object hangs just out of reach, suspended by an iron chain. A lever stands on the dry ledge.", "The chain is taut.");
+        puzzle("The Waters Recede", "A painted dove returns with a branch after the flood. Which branch is the sign of returning life?", ["Olive", "Cedar", "Fig"], "Olive", 4, "The vessel opens. A small olivewood token rests inside, and the last seal loosens.", () => addItem("Olivewood token"));
+      }, "Examine the object hanging over the well.");
+    }
+    function buildSanctuary(g, c) {
+      for (const x of [c - 8, c + 8]) {
+        cylinder(g, x, 3.2, 0, .55, .72, 6.2, mats.limestone, 12);
+        cylinder(g, x, .35, 0, .9, .9, .55, mats.gold, 12);
+      }
+      box(g, c, .57, -1.2, 4.3, 1.15, 2.6, mats.limestone);
+      box(g, c, 1.19, -1.2, 4.8, .22, 3, mats.gold);
+      for (let i = 0; i < 7; i++) {
+        const incense = new THREE.Mesh(new THREE.SphereGeometry(.12 + i * .016, 7, 6), new THREE.MeshBasicMaterial({ color: 0xd9cbb2, transparent: true, opacity: .12 - i * .009 }));
+        incense.position.set(c + Math.sin(i * 2.4) * .5, 1.8 + i * .36, -1.2 + Math.cos(i * 1.7) * .3); g.add(incense);
+        dust.push({ mesh: incense, homeY: incense.position.y, phase: i, room: 5, smoke: true });
+      }
+      for (let i = 0; i < 5; i++) {
+        box(g, c - 6 + i * 3, 3.6, -8.5, 2.5, 2.5, .12, mats.darkStone);
+        addText(g, ["✧", "שָׁלוֹם", "𐤀", "✧", "אמת"][i], c - 6 + i * 3, 3.7, -8.38, 1.9, .8, "#d5b875");
+      }
+      const light = new THREE.PointLight(0xffd18a, 18, 25, 1.2); light.position.set(c, 5, 0); scene.add(light); roomLighting[activeRoom].push(light);
+      addInteractable("altar", "The sanctuary altar", c, 1.4, -1.2, 4, () => puzzle("The Final Combination", "The scroll, the wilderness, and the flood have each offered a sign. What opens the final door: the direction of dawn, the promised provision, and the returning branch?", ["East · manna · olive", "West · ash · cedar", "North · bread · fig"], "East · manna · olive", 5, "The final seal turns. Golden light fills the sanctuary, and the chamber is at peace."));
+      buildGarden(g);
+    }
+    function buildGarden(g) {
+      const groundY = 1.28;
+      box(g, 140.5, groundY - .1, 0, 39, .2, 34, mats.gardenGrass, false);
+      for (let step = 0; step < 8; step++) {
+        const top = (step + 1) * .16;
+        const stair = box(g, 111 + step * 1.35, top - .13, 0, 1.5, .26, 7.6, mats.limestone);
+        stair.userData.walkable = true;
+      }
+      box(g, 136, groundY + .025, 0, 28, .05, 3.8, mats.gardenPath, false);
+      for (let index = 0; index < 7; index++) {
+        const x = 126 + index * 4.5;
+        for (const z of [-10.5, 10.5]) {
+          cylinder(g, x, groundY + 1.35, z, .32, .42, 2.7, mats.wood, 9);
+          for (const [offsetX, offsetY, offsetZ, scale] of [
+            [0, 3, 0, 1.3], [-.65, 2.7, .3, .9], [.65, 2.8, -.2, 1]
+          ]) {
+            sphere(g, x + offsetX, groundY + offsetY, z + offsetZ, scale, scale * .78, scale, mats.gardenLeaf);
+          }
+        }
+      }
+      const flowerColors = [0xe8c878, 0xd895a3, 0xc3b7ea, 0xf1e8c8];
+      const flowerMaterials = flowerColors.map(color => new THREE.MeshBasicMaterial({ color }));
+      for (let index = 0; index < 54; index++) {
+        const x = 124 + Math.random() * 32;
+        const z = (Math.random() < .5 ? -1 : 1) * (4.8 + Math.random() * 10);
+        cylinder(g, x, groundY + .22, z, .025, .035, .42, mats.gardenLeaf, 5);
+        sphere(g, x, groundY + .44, z, .1, .1, .1, flowerMaterials[index % flowerMaterials.length]);
+      }
+      cylinder(g, 142, groundY + .18, 5.2, 1.35, 1.55, .36, mats.limestone, 20);
+      cylinder(g, 142, groundY + .43, 5.2, .92, 1.08, .16, mats.gold, 20);
+      cylinder(g, 142, groundY + .81, 5.2, .16, .3, .62, mats.limestone, 12);
+      const fountainGlow = new THREE.PointLight(0xffe6aa, 1.8, 8, 1.6);
+      fountainGlow.position.set(142, groundY + 1.25, 5.2);
+      g.add(fountainGlow);
+
+      for (const z of [-3.65, 3.65]) {
+        cylinder(g, 151, groundY + 1.5, z, .1, .14, 3, mats.gold, 10);
+        sphere(g, 151, groundY + 3.08, z, .23, .23, .23, mats.gold);
+      }
+      box(g, 151, groundY + 2.96, 0, .12, .14, 7.5, mats.gold);
+      const cloth = box(g, 151, groundY + 2.08, 0, .08, 1.55, 7.1, mats.gardenCloth, false);
+      cloth.userData.noPlayerCollision = true;
+      const banner = addText(
+        g,
+        "You were never alone in that chamber. Matthew 28:20 — I am with you always, to the very end of the age.",
+        150.94, groundY + 2.08, 0, 6.7, 1.38, "#fff5dc"
+      );
+      banner.rotation.y = Math.PI / 2;
+      addInteractable("garden-banner", "The garden banner", 151, groundY + 2, 0, 4, () => showNote(
+        "A Promise in the Garden",
+        "You were never alone in that chamber.\n\nMatthew 28:20 — “I am with you always, to the very end of the age.”",
+        "The words welcome you into the garden."
+      ), "Read the garden banner.", 0xffe1a0);
+    }
+
+    function addItem(item) {
+      if (!inventory.includes(item)) {
+        inventory.push(item);
+        updateInventory();
+        toast(`Added to your notes: ${item}`);
+      }
+    }
+    function updateInventory() {
+      document.querySelector("#inventory").textContent = inventory.length ? `Carried signs · ${inventory.join(" · ")}` : "No objects gathered";
+    }
+    let toastTimer;
+    function toast(message) {
+      const element = document.querySelector("#toast");
+      element.textContent = message; element.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
+    }
+    function showNote(title, copy, feedback) {
+      openDialog("A fragment of the chambers", title, `${copy}\n\n${feedback}`, [], null);
+    }
+    function puzzle(title, question, answers, correct, doorIndex, success, rewardAction, onCorrect) {
+      openDialog("A chamber puzzle", title, question, answers, choice => {
+        if (choice !== correct) {
+          document.querySelector("#dialog-copy").textContent = "The stone remains still. Reconsider the words and symbols around you.";
+          return;
+        }
+        if (doorIndex === -1) {
+          if (onCorrect) onCorrect();
+          else {
+            closeDialog();
+            toast(success);
+          }
+          return;
+        }
+        closeDialog();
+        if (doorIndex < 5) {
+          if (rewardAction) rewardAction();
+          openGate(doorIndex, success);
+        } else {
+          if (rewardAction) rewardAction();
+          openGate(doorIndex, success);
+        }
+      });
+    }
+    function askFirstDoorQuestion(index) {
+      const questions = [
+        {
+          question: "In 1 Samuel 17, what did David use to bring down Goliath?",
+          answers: ["A sling and a stone", "A spear and shield", "A bow and arrow"],
+          correct: "A sling and a stone"
+        },
+        {
+          question: "In Genesis 22, what animal did God provide for Abraham to offer in place of Isaac?",
+          answers: ["A ram", "A dove", "A young bull"],
+          correct: "A ram"
+        }
+      ];
+      const current = questions[index];
+      firstDoorQuestionIndex = index;
+      openDialog("The First Gate · Two Answers", `Question ${index + 1} of 2`, current.question, current.answers, choice => {
+        if (choice !== current.correct) {
+          document.querySelector("#dialog-copy").textContent = "That answer does not unlock the door. Think back to the Bible story and try again.";
+          return;
+        }
+        if (index === 0) {
+          askFirstDoorQuestion(1);
+          return;
+        }
+        closeDialog();
+        openGate(0, "Both Bible answers are correct. The first great door is opening.");
+      });
+    }
+    function openGate(index, message) {
+      if (opened[index]) return;
+      opened[index] = true;
+      for (const door of doors[index]) {
+        const animation = doorAnimations.find(item => item.door === door);
+        if (animation) {
+          animation.start = elapsed;
+          animation.from = door.position.y;
+          animation.active = true;
+        }
+      }
+      updateSceneVisibility();
+      if (roomGroups[index + 1]) {
+        renderer.compileAsync(scene, camera).catch(error => console.error("Could not prepare the next chamber for rendering.", error));
+      }
+      toast(message);
+      updateRoomName();
+    }
+    function openDialog(eyebrow, title, copy, choices, onChoice) {
+      dialogOpen = true;
+      keys.clear();
+      touchMoveX = 0;
+      touchMoveY = 0;
+      if (document.pointerLockElement) document.exitPointerLock();
+      document.querySelector("#dialog-eyebrow").textContent = eyebrow;
+      document.querySelector("#dialog-title").textContent = title;
+      document.querySelector("#dialog-copy").textContent = copy;
+      const holder = document.querySelector("#choices"); holder.replaceChildren();
+      const close = document.querySelector("#dialog-close");
+      if (choices.length) {
+        close.classList.add("hidden");
+        choices.forEach(answer => {
+          const button = document.createElement("button"); button.className = "choice"; button.textContent = answer;
+          button.addEventListener("click", () => onChoice(answer));
+          holder.append(button);
+        });
+      } else {
+        close.classList.remove("hidden");
+      }
+      document.querySelector("#dialog").classList.remove("hidden");
+    }
+    function closeDialog() {
+      dialogOpen = false;
+      document.querySelector("#dialog").classList.add("hidden");
+      document.querySelector("#pause").classList.add("hidden");
+      if (!won && !touchDevice) renderer.domElement.requestPointerLock();
+    }
+    document.querySelector("#dialog-close").addEventListener("click", closeDialog);
+    function finishGame() {
+      if (gardenReached) return;
+      gardenReached = true;
+      won = true;
+      document.querySelector("#dialog").classList.add("hidden");
+      document.querySelector("#ending").classList.remove("hidden");
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+    document.querySelector("#ending-close").addEventListener("click", () => {
+      document.querySelector("#ending").classList.add("hidden");
+      document.querySelector("#hud").classList.remove("hidden");
+      document.querySelector("#pause").classList.add("hidden");
+      if (!touchDevice) renderer.domElement.requestPointerLock();
+    });
+
+    for (let i = 0; i < 6; i++) makeRoom(i);
+    activeRoom = 0;
+    camera.position.set(0, PLAYER_EYE_HEIGHT, 5);
+    buildPlayerColliders();
+    updateInventory();
+    function updateSceneVisibility() {
+      for (let index = 0; index < roomGroups.length; index++) {
+        const nextDoorway = index === activeRoom + 1 && opened[activeRoom];
+        const visible = index === activeRoom || nextDoorway;
+        if (roomGroups[index]) roomGroups[index].visible = visible;
+        for (const light of roomLighting[index]) light.visible = visible;
+        for (const prompt of roomPromptSprites[index]) prompt.visible = started && index === activeRoom;
+      }
+      for (const particle of dust) particle.mesh.visible = particle.room === activeRoom;
+    }
+    updateSceneVisibility();
+    function updateRoomName() {
+      const roomIndex = Math.max(0, Math.min(5, Math.floor((camera.position.x + 10) / 20)));
+      if (roomIndex !== activeRoom) {
+        activeRoom = roomIndex;
+        document.querySelector("#room-name").textContent = roomNames[roomIndex];
+        updateSceneVisibility();
+      }
+    }
+    document.querySelector("#room-name").textContent = roomNames[0];
+
+    function playAmbient() {
+      audioContext = new AudioContext();
+      masterGain = audioContext.createGain(); masterGain.gain.value = .2; masterGain.connect(audioContext.destination);
+      const droneA = audioContext.createOscillator(), droneB = audioContext.createOscillator();
+      const gainA = audioContext.createGain(), gainB = audioContext.createGain();
+      droneA.type = "sine"; droneB.type = "triangle";
+      droneA.frequency.value = 55; droneB.frequency.value = 82.4;
+      gainA.gain.value = .13; gainB.gain.value = .035;
+      droneA.connect(gainA).connect(masterGain); droneB.connect(gainB).connect(masterGain);
+      droneA.start(); droneB.start();
+      const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * .18;
+      const noise = audioContext.createBufferSource(); noise.buffer = buffer; noise.loop = true;
+      const filter = audioContext.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 270;
+      const windGain = audioContext.createGain(); windGain.gain.value = .09;
+      noise.connect(filter).connect(windGain).connect(masterGain); noise.start();
+      setInterval(() => {
+        if (!audioContext || audioContext.state !== "running") return;
+        const osc = audioContext.createOscillator(), gain = audioContext.createGain();
+        osc.type = "sine"; osc.frequency.value = 520 + Math.random() * 360;
+        gain.gain.setValueAtTime(.0001, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(.055, audioContext.currentTime + .025);
+        gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + .42);
+        osc.connect(gain).connect(masterGain); osc.start(); osc.stop(audioContext.currentTime + .45);
+      }, 3200 + Math.random() * 1700);
+    }
+    let playerName = "";
+    function getPlayerName() {
+      return true;
+    }
+    function begin() {
+      if (!getPlayerName()) return;
+      started = true;
+      if (!audioContext) playAmbient();
+      audioContext.resume();
+      document.querySelector("#start").classList.add("hidden");
+      document.querySelector("#pause").classList.add("hidden");
+      document.querySelector("#hud").classList.remove("hidden");
+      document.body.classList.add("playing");
+      touchPaused = false;
+      updateSceneVisibility();
+      if (!touchDevice) renderer.domElement.requestPointerLock();
+    }
+    document.querySelector("#begin").addEventListener("click", begin);
+    let memoryInterval = null, memorySeconds = 300, memoryLocked = false, memoryMatches = 0;
+    const memorySymbols = ["✦","𓂀","☼","𓆣","♜","🕯","✧","⚱","✝","⚑","☀","⚓","🛶","🌿","🐑","👑","⛪","📜","🔥","🕊"];
+    function shuffle(values) {
+      for (let i = values.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [values[i], values[j]] = [values[j], values[i]];
+      }
+      return values;
+    }
+    function startMemoryGame() {
+      clearInterval(memoryInterval);
+      memorySeconds = 300; memoryLocked = false; memoryMatches = 0;
+      document.querySelector("#memory-status").textContent = "5:00 remaining";
+      const cards = shuffle([...memorySymbols, ...memorySymbols]);
+      const grid = document.querySelector("#memory-grid");
+      grid.replaceChildren();
+      cards.forEach((symbol, index) => {
+        const card = document.createElement("button");
+        card.className = "memory-card";
+        const back = document.createElement("span");
+        back.className = "memory-face memory-back";
+        back.textContent = "✦";
+        const front = document.createElement("span");
+        front.className = "memory-face memory-front";
+        front.textContent = symbol;
+        card.append(back, front);
+        card.dataset.symbol = symbol;
+        card.dataset.index = index;
+        card.addEventListener("click", () => flipMemoryCard(card));
+        grid.append(card);
+      });
+      memoryInterval = setInterval(() => {
+        memorySeconds--;
+        const minutes = Math.floor(memorySeconds / 60);
+        const seconds = String(memorySeconds % 60).padStart(2, "0");
+        document.querySelector("#memory-status").textContent = `${minutes}:${seconds} remaining`;
+        if (memorySeconds <= 0) {
+          clearInterval(memoryInterval);
+          memoryLocked = true;
+          document.querySelector("#memory-status").textContent = "Time is up";
+          toast("Memory Match ended. Try a new game.");
+        }
+      }, 1000);
+    }
+    function flipMemoryCard(card) {
+      if (memoryLocked || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+      card.classList.add("flipped");
+      const openCards = [...document.querySelectorAll(".memory-card.flipped")];
+      if (openCards.length < 2) return;
+      memoryLocked = true;
+      if (openCards[0].dataset.symbol === openCards[1].dataset.symbol) {
+        openCards.forEach(match => { match.classList.remove("flipped"); match.classList.add("matched"); });
+        memoryMatches++;
+        memoryLocked = false;
+        if (memoryMatches === memorySymbols.length) {
+          clearInterval(memoryInterval);
+          document.querySelector("#memory-status").textContent = "All pairs matched!";
+        }
+      } else {
+        setTimeout(() => {
+          openCards.forEach(match => match.classList.remove("flipped"));
+          memoryLocked = false;
+        }, 700);
+      }
+    }
+    document.querySelector("#open-memory").addEventListener("click", () => {
+      if (!getPlayerName()) return;
+      document.querySelector("#start").classList.add("hidden");
+      document.querySelector("#memory").classList.remove("hidden");
+      startMemoryGame();
+    });
+    document.querySelector("#memory-reset").addEventListener("click", startMemoryGame);
+    document.querySelector("#memory-home").addEventListener("click", () => {
+      clearInterval(memoryInterval);
+      document.querySelector("#memory").classList.add("hidden");
+      document.querySelector("#start").classList.remove("hidden");
+    });
+
+    const testamentLessons = {
+      old: {
+        eyebrow: "The Old Testament",
+        title: "What is the Old Testament?",
+        lead: "A rich collection of stories, promises, poetry, wisdom, and history that shows God's relationship with His people.",
+        parts: [
+          {
+            title: "Creation & beginnings",
+            summary: "Meet the first families and follow the story of God's covenant with Israel.",
+            detail: "Part 1 covers Genesis through Deuteronomy, the first five books of the Old Testament. Genesis begins with creation and tells stories about Noah, Abraham, Isaac, Jacob, and Joseph. These stories introduce the beginnings of the Israelite people and their relationship with God. Exodus follows Moses as he leads the Israelites out of slavery in Egypt. The books that follow describe their journey through the wilderness, the laws and promises of their covenant, and the preparations for life in a new land. Together, these books explore beginnings, family, freedom, faith, and learning how to live as a community."
+          },
+          {
+            title: "Kings & stories",
+            summary: "Explore Israel's leaders, courageous people, and changing fortunes.",
+            detail: "Part 2 follows the Israelites as they settle in the land and build a society. The books tell stories of judges and leaders, including Deborah, Gideon, and Samson, before describing the rise of Israel's kings. Readers meet Saul, David, and Solomon and see how the kingdom later divides. The stories include brave choices, mistakes, conflict, and people trying to remain faithful during difficult times. Eventually, the people are taken into exile; later books describe their return and the work of rebuilding their community. These accounts help explain how Israel's history changed across many generations."
+          },
+          {
+            title: "Poetry & prophets",
+            summary: "Discover songs, wisdom, big questions, and messages of hope.",
+            detail: "Part 3 brings together poetry, practical wisdom, and the messages of the prophets. Psalms includes songs and prayers expressing joy, gratitude, fear, and sorrow. Proverbs offers short teachings about wisdom and everyday choices, while Job and Ecclesiastes wrestle with difficult questions about suffering and the meaning of life. The prophets speak to people and leaders during times of injustice, unfaithfulness, and uncertainty. They call for compassion and fairness, warn about the consequences of harmful choices, and offer hope for renewal. These books show that the Old Testament includes reflection and imagination as well as history."
+          }
+        ]
+      },
+      new: {
+        eyebrow: "The New Testament",
+        title: "What is the New Testament?",
+        lead: "The story of Jesus, His teachings and resurrection, and the good news spreading through the early church.",
+        parts: [
+          {
+            title: "Jesus & His life",
+            summary: "Read about Jesus' teachings, miracles, death, and resurrection.",
+            detail: "Part 1 is told in the four Gospels: Matthew, Mark, Luke, and John. Each Gospel shares the story of Jesus, but each has its own details and way of presenting His life. Readers encounter His parables, teachings, and miracles, and meet the people who learn from Him or challenge Him. The accounts describe His final days in Jerusalem, His death, and the Christian belief that He rose from the dead. As you read, notice the values Jesus teaches—such as mercy, forgiveness, love of neighbour, and care for people who are often overlooked."
+          },
+          {
+            title: "The early church",
+            summary: "Follow the first followers as the Christian message travels.",
+            detail: "Part 2 is the book of Acts, which describes what Jesus' followers did after His resurrection. It begins in Jerusalem with Pentecost, when the disciples receive the Holy Spirit and begin sharing their message publicly. The book follows the growth of the early Christian community and the challenges it faces. Peter, Paul, and other followers travel to new places and meet people from different backgrounds. Acts also describes how the message spreads from Jerusalem across the Roman world, helping readers see how small groups of believers became communities in many cities."
+          },
+          {
+            title: "Letters & hope",
+            summary: "Explore letters to early Christians and a vision of hope.",
+            detail: "Part 3 contains letters sent to early Christian communities and individuals. Many are connected with Paul; others are traditionally associated with leaders such as Peter, John, and James. The letters answer questions, encourage people facing hardship, and offer guidance about faith, relationships, generosity, and life together. The New Testament ends with Revelation, a book written in vivid images and visions. It addresses communities experiencing pressure and points them toward courage, faithfulness, and hope. These writings show how the first Christians tried to understand and live out Jesus' teachings in their own places and times."
+          }
+        ]
+      }
+    };
+    const readTestamentParts = { old: new Set(), new: new Set() };
+
+    function openVideoPlayer(card, content, onBack, backLabel = "Back to videos") {
+      const url = card.dataset.videoUrl;
+      if (!url) {
+        toast("Video link coming soon.");
+        return;
+      }
+      const player = document.createElement("div");
+      player.className = "video-player";
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.poster = card.dataset.posterUrl;
+      const source = document.createElement("source");
+      source.src = url;
+      source.type = "video/mp4";
+      video.append(source);
+
+      const actions = document.createElement("div");
+      actions.className = "video-player-actions";
+      const back = document.createElement("button");
+      back.className = "secondary";
+      back.textContent = backLabel;
+      back.addEventListener("click", onBack);
+      const original = document.createElement("a");
+      original.href = card.dataset.pageUrl;
+      original.target = "_blank";
+      original.rel = "noopener noreferrer";
+      original.textContent = "Open on BibleProject";
+      actions.append(back, original);
+      player.append(video, actions);
+      content.replaceChildren(player);
+    }
+
+    function openLearningModal(type) {
+      const modal = document.querySelector("#learning-modal");
+      const content = document.querySelector("#learning-content");
+      document.querySelector("#start").classList.add("hidden");
+      modal.classList.remove("hidden");
+
+      if (type === "fun") {
+        document.querySelector("#learning-eyebrow").textContent = "Reading guide";
+        document.querySelector("#learning-title").textContent = "How to Read the Bible the Fun Way";
+        document.querySelector("#learning-lead").textContent = "Choose a video to explore a simple and enjoyable way to begin.";
+        content.innerHTML = `
+          <div class="video-list">
+            <a class="video-card" href="https://bibleproject.com/videos/what-is-bible/"
+              data-video-url="https://stream.mux.com/hRgtUaEhBl97k3Y3j9GyVG794KP43ULDBu9gL6tGoa8/high.mp4"
+              data-page-url="https://bibleproject.com/videos/what-is-bible/"
+              data-poster-url="https://ik.imagekit.io/bpweb1/web/media/video-images/how-to-read-the-bible/intro-to-the-bible/what-is-the-bible/tr:q-90,w-600/what-is-the-bible_16.9.jpg">
+              <span class="video-number">Video 01</span>
+              <strong>What Is the Bible?</strong>
+              <span>Explore the history and origins of the Bible's collection of writings.</span>
+            </a>
+            <a class="video-card" href="https://bibleproject.com/videos/the-story-of-the-bible/"
+              data-video-url="https://stream.mux.com/SPNOVb3wBYm9x027k91yQrXN4RzVoufBU6fVB47Q9nI4/high.mp4"
+              data-page-url="https://bibleproject.com/videos/the-story-of-the-bible/"
+              data-poster-url="https://ik.imagekit.io/bpweb1/web/media/video-images/how-to-read-the-bible/intro-to-the-bible/the-story-of-the-bible/tr:q-90,w-600/story-of-the-bible_16.9.jpg">
+              <span class="video-number">Video 02</span>
+              <strong>The Story of the Bible</strong>
+              <span>Explore the Bible's unified story and its picture of God's plan for humanity.</span>
+            </a>
+            <a class="video-card" href="https://bibleproject.com/videos/literary-styles-bible/"
+              data-video-url="https://stream.mux.com/H00BPqi2gPe7SzlrlqcAmXWSNI02Ofur02H02Gryhtpb594/high.mp4"
+              data-page-url="https://bibleproject.com/videos/literary-styles-bible/"
+              data-poster-url="https://ik.imagekit.io/bpweb1/web/media/video-images/how-to-read-the-bible/intro-to-the-bible/literary-styles/tr:q-90,w-600/literary-styles_16.9.jpg">
+              <span class="video-number">Video 03</span>
+              <strong>Literary Styles</strong>
+              <span>Discover the different kinds of writing in the Bible and how to read them.</span>
+            </a>
+          </div>`;
+        content.querySelectorAll(".video-card").forEach(card => {
+          card.addEventListener("click", event => {
+            event.preventDefault();
+            openVideoPlayer(card, content, () => openLearningModal("fun"));
+          });
+        });
+        return;
+      }
+
+      const lesson = testamentLessons[type];
+      document.querySelector("#learning-eyebrow").textContent = lesson.eyebrow;
+      document.querySelector("#learning-title").textContent = lesson.title;
+      document.querySelector("#learning-lead").textContent = lesson.lead;
+      renderTestamentParts(type);
+    }
+
+    function renderTestamentParts(type) {
+      const lesson = testamentLessons[type];
+      const content = document.querySelector("#learning-content");
+      const allPartsRead = readTestamentParts[type].size === lesson.parts.length;
+      const oldTestamentVideo = type === "old" ? `
+        <div class="video-list">
+          <a class="video-card testament-video" href="https://bibleproject.com/videos/old-testament-tanak/"
+            data-video-url="https://stream.mux.com/6Lj53xd8H9NzgbpoKdSezAy7LTGmYEttA5h1xBHcgQw/high.mp4"
+            data-page-url="https://bibleproject.com/videos/old-testament-tanak/"
+            data-poster-url="https://ik.imagekit.io/bpweb1/web/media/video-images/old-testament-overview/old-testament-tanak/tr:q-90,w-600/ot-tanak_16.9.jpg">
+            <span class="video-number">BibleProject video</span>
+            <strong>TaNaK / Old Testament</strong>
+            <span>Explore how the Hebrew Scriptures are organized into the Torah, Prophets, and Writings.</span>
+          </a>
+        </div>` : "";
+      const newTestamentVideo = type === "new" ? `
+        <div class="video-list">
+          <a class="video-card testament-video" href="https://bibleproject.com/videos/new-testament-overview/"
+            data-video-url="https://stream.mux.com/Z023UIyqQF6RzvxYo02tMKBqlUrWdWpingO02VYDgWzQPY/1080p.mp4"
+            data-page-url="https://bibleproject.com/videos/new-testament-overview/"
+            data-poster-url="https://ik.imagekit.io/bpweb1/web/media/video-images/new-testament-overview/new-testament-overview/tr:q-90,w-600/nt-overview_16.9.jpg">
+            <span class="video-number">BibleProject video</span>
+            <strong>New Testament Overview</strong>
+            <span>See how the New Testament continues the Bible's story through Jesus and the early church.</span>
+          </a>
+        </div>` : "";
+      content.innerHTML = `${oldTestamentVideo}${newTestamentVideo}<div class="lesson-list">${lesson.parts.map((part, index) =>
+        `<button class="lesson-part" data-part-index="${index}">Part ${index + 1}</button>`
+      ).join("")}</div><button class="primary" id="start-testament-quiz" ${allPartsRead ? "" : "disabled"}>${allPartsRead ? "🔓 Start 15-question quiz" : "🔒 Quiz locked · Read all 3 parts first"}</button>`;
+      const videoCard = content.querySelector(".testament-video");
+      if (videoCard) {
+        videoCard.addEventListener("click", event => {
+          event.preventDefault();
+          openVideoPlayer(videoCard, content, () => renderTestamentParts(type), "Back to parts");
+        });
+      }
+      content.querySelectorAll(".lesson-part").forEach(button => {
+        button.addEventListener("click", () => renderTestamentPart(type, Number(button.dataset.partIndex)));
+      });
+      if (allPartsRead) {
+        content.querySelector("#start-testament-quiz").addEventListener("click", () => startTestamentQuiz(type));
+      }
+    }
+
+    function renderTestamentPart(type, index) {
+      const part = testamentLessons[type].parts[index];
+      const content = document.querySelector("#learning-content");
+      const partRead = readTestamentParts[type].has(index);
+      content.innerHTML = `
+        <button class="secondary" id="back-to-testament-parts">← All parts</button>
+        <article class="lesson-detail">
+          <span class="lesson-number">Part ${index + 1}</span>
+          <h3>${part.title}</h3>
+          <p>${part.detail}</p>
+        </article>
+        <button class="primary" id="mark-part-read" ${partRead ? "disabled" : ""}>${partRead ? "✓ Part marked as read" : `Mark Part ${index + 1} as Read`}</button>`;
+      content.querySelector("#back-to-testament-parts").addEventListener("click", () => renderTestamentParts(type));
+      if (!partRead) {
+        content.querySelector("#mark-part-read").addEventListener("click", () => {
+          readTestamentParts[type].add(index);
+          renderTestamentPart(type, index);
+        });
+      }
+    }
+
+    document.querySelector("#open-fun-reading").addEventListener("click", () => openLearningModal("fun"));
+    document.querySelector("#open-old-testament").addEventListener("click", () => openLearningModal("old"));
+    document.querySelector("#open-new-testament").addEventListener("click", () => openLearningModal("new"));
+    document.querySelector("#learning-close").addEventListener("click", () => {
+      document.querySelector("#learning-modal").classList.add("hidden");
+      document.querySelector("#start").classList.remove("hidden");
+    });
+
+    const oldTestamentQuiz = [
+      { q: "Who built a large boat to survive the great flood?", options: ["Abraham", "Moses", "Noah", "Joshua"], answer: 2 },
+      { q: "Which person led the Israelites out of Egypt?", options: ["David", "Moses", "Joseph", "Elijah"], answer: 1 },
+      { q: "What was David's job before he became king?", options: ["Fisherman", "Shepherd", "Carpenter", "Soldier"], answer: 1 },
+      { q: "Who was thrown into a den of lions?", options: ["Daniel", "Jeremiah", "Isaiah", "Jonah"], answer: 0 },
+      { q: "Which man was swallowed by a great fish?", options: ["Samson", "Jonah", "Joel", "Ezra"], answer: 1 },
+      { q: "Who became the queen who saved the Jewish people?", options: ["Ruth", "Esther", "Deborah", "Naomi"], answer: 1 },
+      { q: "How many commandments did God give Moses?", options: ["Seven", "Ten", "Twelve", "Twenty"], answer: 1 },
+      { q: "Which prophet stood before the Egyptian ruler called Pharaoh?", options: ["Moses", "Samuel", "Nehemiah", "Elijah"], answer: 0 },
+      { q: "What did Samson use to defeat his enemies?", options: ["A sword", "A sling", "His great strength", "An army"], answer: 2 },
+      { q: "Which Old Testament story begins with a burning bush?", options: ["The Exodus", "The Flood", "David and Goliath", "The Birth of Samuel"], answer: 0 },
+      { q: "On which mountain did Moses receive the Ten Commandments?", options: ["Mount Carmel", "Mount Sinai", "Mount Zion", "Mount Ararat"], answer: 1 },
+      { q: "Who was Abraham's wife?", options: ["Rachel", "Sarah", "Miriam", "Rebekah"], answer: 1 },
+      { q: "What food did the Israelites receive in the wilderness?", options: ["Manna", "Olives", "Grapes", "Fish"], answer: 0 },
+      { q: "Which prophet anointed David to become king?", options: ["Elijah", "Nathan", "Samuel", "Isaiah"], answer: 2 },
+      { q: "Which city's walls fell after the Israelites marched around them?", options: ["Jericho", "Bethlehem", "Nineveh", "Jerusalem"], answer: 0 }
+    ];
+    const newTestamentQuiz = [
+      { q: "Who was born in Bethlehem?", options: ["Paul", "Jesus", "Peter", "John"], answer: 1 },
+      { q: "Which disciple was a tax collector?", options: ["Matthew", "Thomas", "James", "Andrew"], answer: 0 },
+      { q: "Who baptized Jesus?", options: ["Peter", "John the Baptist", "Joseph", "Paul"], answer: 1 },
+      { q: "How many apostles did Jesus choose?", options: ["7", "10", "12", "40"], answer: 2 },
+      { q: "What happened on the third day after Jesus' death?", options: ["He was baptized", "He was born", "He rose from the dead", "He sailed away"], answer: 2 },
+      { q: "Who was converted on the road to Damascus?", options: ["Stephen", "Paul", "Barnabas", "Silas"], answer: 1 },
+      { q: "Which book tells of the early church?", options: ["Romans", "Acts", "Hebrews", "James"], answer: 1 },
+      { q: "Who wrote many letters to early churches?", options: ["Paul", "Solomon", "Moses", "David"], answer: 0 },
+      { q: "Where did the Holy Spirit appear as tongues of fire?", options: ["Jerusalem", "Rome", "Damascus", "Bethlehem"], answer: 0 },
+      { q: "Which New Testament book is about hope and the end of the age?", options: ["Ruth", "Revelation", "Exodus", "Leviticus"], answer: 1 },
+      { q: "At which town's wedding did Jesus turn water into wine?", options: ["Cana", "Jericho", "Bethany", "Nazareth"], answer: 0 },
+      { q: "Which tax collector climbed a tree to see Jesus?", options: ["Matthew", "Zacchaeus", "Cornelius", "Nicodemus"], answer: 1 },
+      { q: "Which disciple stepped out of a boat and walked toward Jesus on the water?", options: ["John", "Thomas", "Peter", "Philip"], answer: 2 },
+      { q: "Who is remembered as the first Christian martyr in Acts?", options: ["Stephen", "Barnabas", "Timothy", "Silas"], answer: 0 },
+      { q: "What food did Jesus use to feed a crowd of five thousand?", options: ["Seven fish and bread", "Five loaves and two fish", "Manna and water", "Figs and dates"], answer: 1 }
+    ];
+    let testamentIndex = 0, testamentScore = 0, testamentLocked = false, activeTestamentQuiz = oldTestamentQuiz;
+
+    function startTestamentQuiz(type) {
+      activeTestamentQuiz = type === "old" ? oldTestamentQuiz : newTestamentQuiz;
+      testamentIndex = 0;
+      testamentScore = 0;
+      testamentLocked = false;
+      document.querySelector("#learning-modal").classList.add("hidden");
+      document.querySelector("#start").classList.add("hidden");
+      document.querySelector("#testament-quiz").classList.remove("hidden");
+      renderTestamentQuiz();
+    }
+    function renderTestamentQuiz() {
+      testamentLocked = false;
+      const item = activeTestamentQuiz[testamentIndex];
+      document.querySelector("#testament-quiz-progress").textContent = `Question ${testamentIndex + 1} of ${activeTestamentQuiz.length}`;
+      document.querySelector("#testament-quiz-progress-fill").style.width = `${((testamentIndex + 1) / activeTestamentQuiz.length) * 100}%`;
+      document.querySelector("#testament-quiz-question").textContent = item.q;
+      const holder = document.querySelector("#testament-quiz-options");
+      holder.replaceChildren();
+      item.options.forEach((option, index) => {
+        const button = document.createElement("button");
+        button.className = "quiz-answer";
+        button.textContent = option;
+        button.addEventListener("click", () => answerTestamentQuiz(index));
+        holder.append(button);
+      });
+    }
+    let answerEffectTimer = null;
+    function showAnswerEffect(isCorrect) {
+      const screen = document.querySelector("#testament-quiz");
+      screen.classList.remove("wrong-answer-flash", "right-answer-flash");
+      void screen.offsetWidth;
+      const effectClass = isCorrect ? "right-answer-flash" : "wrong-answer-flash";
+      screen.classList.add(effectClass);
+      clearTimeout(answerEffectTimer);
+      answerEffectTimer = setTimeout(() => {
+        screen.classList.remove(effectClass);
+      }, 600);
+    }
+    function playWrongAnswerSound() {
+      const temporaryContext = !audioContext;
+      const context = audioContext || new AudioContext();
+      const play = () => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const now = context.currentTime;
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(240, now);
+        oscillator.frequency.exponentialRampToValueAtTime(150, now + .18);
+        gain.gain.setValueAtTime(.0001, now);
+        gain.gain.exponentialRampToValueAtTime(.12, now + .015);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + .24);
+        oscillator.connect(gain);
+        gain.connect(temporaryContext ? context.destination : masterGain);
+        oscillator.onended = () => {
+          if (temporaryContext) context.close();
+        };
+        oscillator.start(now);
+        oscillator.stop(now + .25);
+      };
+      if (context.state === "suspended") {
+        context.resume().then(play).catch(error => console.error("Could not play quiz feedback sound.", error));
+      } else {
+        play();
+      }
+    }
+    function answerTestamentQuiz(index) {
+      if (testamentLocked) return;
+      testamentLocked = true;
+      const item = activeTestamentQuiz[testamentIndex];
+      if (index === item.answer) {
+        testamentScore++;
+        showAnswerEffect(true);
+      }
+      else {
+        showAnswerEffect(false);
+        playWrongAnswerSound();
+      }
+      [...document.querySelectorAll("#testament-quiz-options button")].forEach((button, i) => {
+        button.disabled = true;
+        if (i === item.answer) button.classList.add("correct");
+        else if (i === index) button.classList.add("incorrect");
+      });
+      setTimeout(() => {
+        testamentIndex++;
+        if (testamentIndex < activeTestamentQuiz.length) renderTestamentQuiz();
+        else {
+          document.querySelector("#testament-quiz-progress").textContent = "Quiz complete";
+          document.querySelector("#testament-quiz-progress-fill").style.width = "100%";
+          document.querySelector("#testament-quiz-question").textContent = `You scored ${testamentScore} out of ${activeTestamentQuiz.length}.`;
+          document.querySelector("#testament-quiz-options").innerHTML =
+            `<button class="quiz-action" id="testament-play-again">Play again</button><button class="quiz-action" id="testament-return">Return to the homepage</button>`;
+          document.querySelector("#testament-play-again").addEventListener("click", () => startTestamentQuiz(activeTestamentQuiz === oldTestamentQuiz ? "old" : "new"));
+          document.querySelector("#testament-return").addEventListener("click", () => {
+            document.querySelector("#testament-quiz").classList.add("hidden");
+            document.querySelector("#start").classList.remove("hidden");
+          });
+        }
+      }, 650);
+    }
+    document.querySelector("#testament-quiz-home").addEventListener("click", () => {
+      document.querySelector("#testament-quiz").classList.add("hidden");
+      document.querySelector("#start").classList.remove("hidden");
+    });
+
+    document.querySelector("#resume").addEventListener("click", () => {
+      document.querySelector("#pause").classList.add("hidden");
+      touchPaused = false;
+      document.body.classList.remove("touch-paused");
+      if (!touchDevice) renderer.domElement.requestPointerLock();
+    });
+    document.querySelector("#touch-pause").addEventListener("click", () => {
+      touchPaused = true;
+      keys.clear();
+      touchMoveX = 0;
+      touchMoveY = 0;
+      document.body.classList.add("touch-paused");
+      document.querySelector("#pause").classList.remove("hidden");
+    });
+    document.addEventListener("pointerlockchange", () => {
+      if (!document.pointerLockElement) {
+        keys.clear();
+        document.querySelector("#hint").classList.remove("visible");
+      }
+      if (!touchDevice && !document.pointerLockElement && started && !dialogOpen && !won) document.querySelector("#pause").classList.remove("hidden");
+    });
+    let targetYaw = 0, targetPitch = 0;
+    document.addEventListener("mousemove", event => {
+      if (!document.pointerLockElement || dialogOpen) return;
+      targetYaw -= event.movementX * .0018;
+      targetPitch = THREE.MathUtils.clamp(targetPitch - event.movementY * .0018, -1.38, 1.38);
+    });
+    document.addEventListener("keydown", event => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      const key = event.key.toLowerCase();
+      if (touchDevice && started && key === "escape" && !dialogOpen && !won) {
+        event.preventDefault();
+        document.querySelector("#touch-pause").click();
+        return;
+      }
+      if (!started || dialogOpen || (!document.pointerLockElement && !touchDevice)) return;
+      if (["w", "a", "s", "d", " "].includes(key)) event.preventDefault();
+      if (["w", "a", "s", "d"].includes(key)) keys.add(key);
+      if (event.code === "Space" && !event.repeat && jumpOffset === 0 && jumpVelocity === 0) {
+        event.preventDefault();
+        jumpVelocity = JUMP_SPEED;
+      }
+      if (key === "e" && !event.repeat) interact();
+    });
+    document.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => {
+      keys.clear();
+      touchMoveX = 0;
+      touchMoveY = 0;
+    });
+    const touchStick = document.querySelector("#touch-stick");
+    const touchKnob = document.querySelector("#touch-knob");
+    let stickPointer = null;
+    function updateTouchStick(event) {
+      const bounds = touchStick.getBoundingClientRect();
+      const maxRadius = bounds.width / 2 - 27;
+      let x = (event.clientX - (bounds.left + bounds.width / 2)) / maxRadius;
+      let y = (event.clientY - (bounds.top + bounds.height / 2)) / maxRadius;
+      const length = Math.hypot(x, y);
+      if (length > 1) { x /= length; y /= length; }
+      touchMoveX = x;
+      touchMoveY = y;
+      touchKnob.style.transform = `translate(calc(-50% + ${x * maxRadius}px), calc(-50% + ${y * maxRadius}px))`;
+    }
+    touchStick.addEventListener("pointerdown", event => {
+      if (!started || touchPaused || dialogOpen) return;
+      event.preventDefault();
+      stickPointer = event.pointerId;
+      touchStick.setPointerCapture(stickPointer);
+      updateTouchStick(event);
+    });
+    touchStick.addEventListener("pointermove", event => {
+      if (event.pointerId === stickPointer) updateTouchStick(event);
+    });
+    const releaseTouchStick = event => {
+      if (event.pointerId !== stickPointer) return;
+      stickPointer = null;
+      touchMoveX = 0;
+      touchMoveY = 0;
+      touchKnob.style.transform = "translate(-50%, -50%)";
+    };
+    touchStick.addEventListener("pointerup", releaseTouchStick);
+    touchStick.addEventListener("pointercancel", releaseTouchStick);
+    document.querySelector("#touch-jump").addEventListener("pointerdown", event => {
+      event.preventDefault();
+      if (started && !touchPaused && !dialogOpen && jumpOffset === 0 && jumpVelocity === 0) jumpVelocity = JUMP_SPEED;
+    });
+    document.querySelector("#touch-examine").addEventListener("click", () => {
+      if (started && !touchPaused && !dialogOpen) interact();
+    });
+    let lookPointer = null, lastLookX = 0, lastLookY = 0;
+    renderer.domElement.addEventListener("pointerdown", event => {
+      if (!touchDevice || !started || touchPaused || dialogOpen) return;
+      lookPointer = event.pointerId;
+      lastLookX = event.clientX;
+      lastLookY = event.clientY;
+      renderer.domElement.setPointerCapture(lookPointer);
+      event.preventDefault();
+    });
+    renderer.domElement.addEventListener("pointermove", event => {
+      if (event.pointerId !== lookPointer || dialogOpen) return;
+      targetYaw -= (event.clientX - lastLookX) * .004;
+      targetPitch = THREE.MathUtils.clamp(targetPitch - (event.clientY - lastLookY) * .004, -1.38, 1.38);
+      lastLookX = event.clientX;
+      lastLookY = event.clientY;
+      event.preventDefault();
+    });
+    const releaseLook = event => {
+      if (event.pointerId === lookPointer) lookPointer = null;
+    };
+    renderer.domElement.addEventListener("pointerup", releaseLook);
+    renderer.domElement.addEventListener("pointercancel", releaseLook);
+
+    function interact() {
+      let best = null, bestDistance = Infinity;
+      for (const item of interactables) {
+        const distance = camera.position.distanceTo(item.position);
+        if (distance < item.radius && distance < bestDistance) { best = item; bestDistance = distance; }
+      }
+      if (best) best.action();
+      else toast("Nothing nearby to examine.");
+    }
+    const forward = new THREE.Vector3(), right = new THREE.Vector3();
+    const moveSpeed = 3;
+    function buildPlayerColliders() {
+      scene.updateMatrixWorld(true);
+      const doorRoots = new Set();
+      for (const doorList of doors) {
+        for (const door of doorList) doorRoots.add(door);
+      }
+      for (let roomIndex = 0; roomIndex < roomGroups.length; roomIndex++) {
+        const group = roomGroups[roomIndex];
+        group.traverse(object => {
+          if (!object.isMesh || !object.geometry || !object.material || object.userData.noPlayerCollision) return;
+          let ancestor = object;
+          while (ancestor && ancestor !== group) {
+            if (doorRoots.has(ancestor)) return;
+            ancestor = ancestor.parent;
+          }
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          if (materials.some(material => !material || !material.visible || material.transparent)) return;
+          const bounds = new THREE.Box3().setFromObject(object);
+          if (bounds.min.y >= PLAYER_HEIGHT) return;
+          const width = bounds.max.x - bounds.min.x;
+          const depth = bounds.max.z - bounds.min.z;
+          if (width < .12 && depth < .12) return;
+          playerColliders[roomIndex].push({
+            mesh: object,
+            minX: bounds.min.x, maxX: bounds.max.x,
+            minY: bounds.min.y, maxY: bounds.max.y,
+            minZ: bounds.min.z, maxZ: bounds.max.z
+          });
+        });
+      }
+    }
+    function refreshPlayerCollider(mesh) {
+      for (const colliders of playerColliders) {
+        const collider = colliders.find(item => item.mesh === mesh);
+        if (!collider) continue;
+        const bounds = new THREE.Box3().setFromObject(mesh);
+        collider.minX = bounds.min.x; collider.maxX = bounds.max.x;
+        collider.minY = bounds.min.y; collider.maxY = bounds.max.y;
+        collider.minZ = bounds.min.z; collider.maxZ = bounds.max.z;
+        return;
+      }
+    }
+    function playerCollidesAt(x, z, feetY) {
+      const headY = feetY + PLAYER_HEIGHT;
+      const firstRoom = Math.max(0, activeRoom - 1);
+      const lastRoom = Math.min(playerColliders.length - 1, activeRoom + 1);
+      for (let roomIndex = firstRoom; roomIndex <= lastRoom; roomIndex++) {
+        for (const collider of playerColliders[roomIndex]) {
+          if (collider.maxY <= feetY || collider.minY >= headY) continue;
+          const closestX = THREE.MathUtils.clamp(x, collider.minX, collider.maxX);
+          const closestZ = THREE.MathUtils.clamp(z, collider.minZ, collider.maxZ);
+          const dx = x - closestX, dz = z - closestZ;
+          if (dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS) return true;
+        }
+      }
+      return false;
+    }
+    const STEP_HEIGHT = .85;
+    function groundHeightAt(x, z, feetY, stepHeight = STEP_HEIGHT) {
+      let highest = 0;
+      const firstRoom = Math.max(0, activeRoom - 1);
+      const lastRoom = Math.min(playerColliders.length - 1, activeRoom + 1);
+      for (let roomIndex = firstRoom; roomIndex <= lastRoom; roomIndex++) {
+        for (const collider of playerColliders[roomIndex]) {
+          if (x + PLAYER_RADIUS < collider.minX || x - PLAYER_RADIUS > collider.maxX ||
+              z + PLAYER_RADIUS < collider.minZ || z - PLAYER_RADIUS > collider.maxZ) continue;
+          const top = collider.maxY;
+          if (top < feetY - STEP_HEIGHT || top > feetY + stepHeight || top > PLAYER_HEIGHT) continue;
+          if (top > highest) highest = top;
+        }
+      }
+      return highest;
+    }
+    function updateJump(dt) {
+      if (jumpOffset === 0 && jumpVelocity === 0) return;
+      const previousOffset = jumpOffset;
+      const nextOffset = Math.max(0, jumpOffset + jumpVelocity * dt);
+      if (jumpVelocity < 0) {
+        const feetY = playerGroundY + nextOffset;
+        const support = groundHeightAt(camera.position.x, camera.position.z, feetY, 0);
+        if (support >= playerGroundY && support >= feetY - .12) {
+          playerGroundY = support;
+          jumpOffset = 0;
+          jumpVelocity = 0;
+          camera.position.y = PLAYER_EYE_HEIGHT + playerGroundY;
+          return;
+        }
+      }
+      if (jumpVelocity > 0 && playerCollidesAt(camera.position.x, camera.position.z, playerGroundY + nextOffset)) {
+        jumpVelocity = 0;
+        jumpOffset = previousOffset;
+        camera.position.y = PLAYER_EYE_HEIGHT + playerGroundY + jumpOffset;
+        return;
+      }
+      jumpOffset = nextOffset;
+      jumpVelocity -= GRAVITY * dt;
+      if (jumpOffset === 0 && jumpVelocity < 0) jumpVelocity = 0;
+      camera.position.y = PLAYER_EYE_HEIGHT + playerGroundY + jumpOffset;
+    }
+    function movePlayer(dt) {
+      if ((!touchDevice && !document.pointerLockElement) || touchPaused || dialogOpen) return;
+      const forwardAmount = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0) - touchMoveY;
+      const sideAmount = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + touchMoveX;
+      if (!forwardAmount && !sideAmount) return;
+      forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+      const inputLength = Math.hypot(forwardAmount, sideAmount);
+      const step = moveSpeed * dt / inputLength;
+      let nextX = camera.position.x + (forward.x * forwardAmount + right.x * sideAmount) * step;
+      let nextZ = camera.position.z + (forward.z * forwardAmount + right.z * sideAmount) * step;
+      nextX = THREE.MathUtils.clamp(nextX, -9.15, 159.15);
+      nextZ = THREE.MathUtils.clamp(nextZ, -8.05, 15.8);
+      if (nextX < 110) nextZ = THREE.MathUtils.clamp(nextZ, -8.05, 8.05);
+      for (let i = 0; i < 6; i++) {
+        const boundary = 10 + i * 20;
+        const crossing = (camera.position.x <= boundary && nextX > boundary) || (camera.position.x >= boundary && nextX < boundary);
+        const doorMoving = doors[i].some(door => {
+          const animation = doorAnimations.find(item => item.door === door);
+          return animation && animation.active;
+        });
+        const doorwayHalfWidth = i === 5 ? 3.05 : 2.25;
+        if (crossing && (!opened[i] || doorMoving || Math.abs(nextZ) > doorwayHalfWidth)) {
+          nextX = camera.position.x;
+        }
+      }
+      const currentX = camera.position.x, currentZ = camera.position.z;
+      const nextGround = groundHeightAt(nextX, nextZ, playerGroundY);
+      const nextFeet = nextGround + jumpOffset;
+      if (!playerCollidesAt(nextX, nextZ, nextFeet)) {
+        camera.position.x = nextX;
+        camera.position.z = nextZ;
+        playerGroundY = nextGround;
+      } else {
+        let resolvedX = currentX, resolvedZ = currentZ;
+        let resolvedGround = playerGroundY;
+        const xGround = groundHeightAt(nextX, currentZ, playerGroundY);
+        if (!playerCollidesAt(nextX, currentZ, xGround + jumpOffset)) {
+          resolvedX = nextX;
+          resolvedGround = xGround;
+        }
+        const zGround = groundHeightAt(resolvedX, nextZ, resolvedGround);
+        if (!playerCollidesAt(resolvedX, nextZ, zGround + jumpOffset)) {
+          resolvedZ = nextZ;
+          resolvedGround = zGround;
+        }
+        camera.position.x = resolvedX;
+        camera.position.z = resolvedZ;
+        playerGroundY = resolvedGround;
+      }
+      camera.position.y = PLAYER_EYE_HEIGHT + playerGroundY + jumpOffset;
+      updateRoomName();
+      if (!gardenReached && opened[5] && camera.position.x >= 123) finishGame();
+    }
+    function nearestObject() {
+      let best = null, distance = Infinity;
+      for (const item of interactables) {
+        const d = camera.position.distanceTo(item.position);
+        if (d < item.radius && d < distance) { best = item; distance = d; }
+      }
+      return best;
+    }
+    let last = performance.now(), elapsed = 0;
+    let adaptiveDpr = Math.min(devicePixelRatio, touchDevice ? .75 : 1);
+    let frameSamples = 0, frameAverage = 1 / 60;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - last) / 1000, .04);
+      last = now;
+      if (!started || document.hidden || (touchDevice ? touchPaused : (!document.pointerLockElement && !dialogOpen && !won))) return;
+      elapsed += dt;
+      frameAverage += ((dt - frameAverage) * .04);
+      frameSamples++;
+      if (frameSamples % 30 === 0) {
+        const maximumDpr = Math.min(devicePixelRatio, touchDevice ? .75 : 1);
+        const minimumDpr = touchDevice ? .5 : .65;
+        const nextDpr = frameAverage > .024
+          ? Math.max(minimumDpr, adaptiveDpr - .1)
+          : frameAverage < .018 ? Math.min(maximumDpr, adaptiveDpr + .025) : adaptiveDpr;
+        if (Math.abs(nextDpr - adaptiveDpr) > .01) {
+          adaptiveDpr = nextDpr;
+          renderer.setPixelRatio(adaptiveDpr);
+        }
+      }
+      const lookEase = 1 - Math.exp(-dt * 18);
+      yaw += (targetYaw - yaw) * lookEase;
+      pitch += (targetPitch - pitch) * lookEase;
+      camera.rotation.order = "YXZ";
+      camera.rotation.set(pitch, yaw, 0);
+      updateJump(dt);
+      movePlayer(dt);
+      for (const flicker of flickers) {
+        if (flicker.room !== activeRoom) continue;
+        const pulse = .9 + Math.sin(elapsed * 11 + flicker.phase) * .09 + Math.sin(elapsed * 23 + flicker.phase) * .035;
+        flicker.light.intensity = flicker.base * pulse;
+        flicker.flame.scale.y = .85 + Math.sin(elapsed * 14 + flicker.phase) * .16;
+      }
+      if (scene.userData.water) scene.userData.water.uniforms.time.value = elapsed;
+      for (const p of dust) {
+        if (p.room !== activeRoom) continue;
+        p.mesh.position.y = p.homeY + Math.sin(elapsed * (p.smoke ? .34 : .6) + p.phase) * (p.smoke ? .18 : .12);
+        p.mesh.position.x += Math.sin(elapsed * .17 + p.phase) * .0009;
+      }
+      const target = nearestObject(), hint = document.querySelector("#hint");
+      if (target && (document.pointerLockElement || touchDevice)) {
+        hint.textContent = `${touchDevice ? "TAP EXAMINE" : "E"}  ·  ${target.prompt || `Examine ${target.title}`}`;
+        hint.classList.add("visible");
+      } else {
+        hint.classList.remove("visible");
+      }
+      for (const animation of doorAnimations) {
+        if (!animation.active) continue;
+        const progress = Math.min(1, (elapsed - animation.start) / animation.duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        animation.door.position.y = animation.from + (animation.to - animation.from) * eased;
+        if (progress === 1) animation.active = false;
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
