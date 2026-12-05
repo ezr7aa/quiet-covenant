@@ -1,6 +1,6 @@
 # quiet-covenant
 
-A Bible-themed, first-person escape-room game built with Three.js. Explore six connected chambers, examine inscriptions and relics, solve Bible-based puzzles, and find the garden beyond the final chamber.
+A Bible-themed, first-person escape-room game built with Three.js. Explore six connected chambers, examine inscriptions and relics, solve Bible-based puzzles and a timed first-gate memory challenge, and find the garden beyond the final chamber.
 
 ## Run locally
 
@@ -16,8 +16,8 @@ If `py` is not available, try `python -m http.server 8000`. Then open [http://lo
 
 ### Desktop
 
-- **W / A / S / D** — move
-- **Mouse** — look around
+- **Hold W / A / S / D** — move
+- **Hold left mouse button and drag** — look around
 - **Space** — jump
 - **E** — examine a nearby object
 - **Esc** — pause or resume

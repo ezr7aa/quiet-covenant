@@ -218,6 +218,8 @@
     #memory .card, #quiz .card { width: min(960px, 96vw); max-height: 94vh; overflow-y: auto; background: rgba(38, 31, 55, .94); }
     .game-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     #memory-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+    #memory-grid.gate-challenge { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; }
+    #memory-instructions { color: #d7cdb5; line-height: 1.5; }
     .memory-card { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid #d8bc67; border-radius: 5px; color: transparent; background: transparent; font-size: clamp(20px, 3vw, 32px); cursor: pointer; perspective: 700px; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.7,.25,1); }
     .memory-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; backface-visibility: hidden; transition: background .2s ease, color .2s ease; }
     .memory-back { color: #ffe9a3; background: #65518a; }
@@ -225,6 +227,8 @@
     .memory-card.flipped, .memory-card.matched { transform: rotateY(180deg); }
     .memory-card.matched { opacity: .68; cursor: default; }
     .memory-card:not(.matched):hover { filter: brightness(1.12); }
+    #memory-grid.gate-challenge .memory-card { font-size: clamp(9px, 2.4vw, 16px); letter-spacing: -.04em; }
+    #memory-grid.gate-challenge .memory-front { padding: 2px; overflow-wrap: anywhere; }
     @media (prefers-reduced-motion: reduce) { .memory-card, .memory-face { transition-duration: .01ms; } }
     #quiz-options { display: grid; gap: 8px; margin-top: 16px; }
     #quiz-options button { width: 100%; border: 1px solid #bda65a; padding: 11px; color: #fff9df; background: rgba(93, 72, 123, .86); cursor: pointer; }
@@ -1264,7 +1268,7 @@
             <span>Puzzles &amp; discovery</span>
             <span>Play at your pace</span>
           </div>
-          <p class="small-note"><span class="desktop-controls-hint">Main game controls: WASD to walk · Space to jump · Mouse to look · E to examine · Esc to pause</span><span class="touch-controls-hint">On phones: joystick to move · swipe to look · tap Jump or Examine</span></p>
+          <p class="small-note"><span class="desktop-controls-hint">Main game controls: hold WASD to walk · Space to jump · hold left mouse and drag to look · E to examine · Esc to pause</span><span class="touch-controls-hint">On phones: joystick to move · swipe to look · tap Jump or Examine</span></p>
         </div>
         <aside class="learning-panel" aria-label="Bible learning sections">
           <button class="learning-card" id="open-fun-reading">
@@ -1342,7 +1346,8 @@
         <div class="eyebrow" id="memory-status">5:00 remaining</div>
         <button id="memory-reset" class="secondary">New Game</button>
       </div>
-      <h2>Memory Match · 40 Cards</h2>
+      <h2 id="memory-title">Memory Match · 40 Cards</h2>
+      <p id="memory-instructions">Match every pair before time runs out.</p>
       <div id="memory-grid"></div>
     </div>
   </div>
@@ -1356,7 +1361,7 @@
       <div class="pause-controls" aria-label="Game controls">
         <span><kbd>W A S D</kbd> Walk</span>
         <span><kbd>Space</kbd> Jump</span>
-        <span><kbd>Mouse</kbd> Look</span>
+        <span><kbd>Left mouse + drag</kbd> Look</span>
         <span><kbd>E</kbd> Examine</span>
       </div>
       <p class="small-note touch-pause-note">Use the on-screen joystick to move, swipe to look, and tap the action buttons.</p>
@@ -1520,7 +1525,7 @@
     let activeRoom = 0, started = false, won = false, dialogOpen = false;
     let jumpOffset = 0, jumpVelocity = 0;
     let opened = [false, false, false, false, false, false];
-    let courtyardClueFound = false, firstDoorQuestionIndex = 0, gardenReached = false;
+    let courtyardClueFound = false, gardenReached = false;
     let playerGroundY = 0;
     let keys = new Set();
     let touchMoveX = 0, touchMoveY = 0, touchPaused = false;
@@ -1833,16 +1838,16 @@
       cylinder(g, c + 4.4, .55, 2.1, .55, .65, 1.1, mats.darkStone, 8);
       addText(g, "𐤀  ·  שָׁלוֹם", c + 4.4, 1.25, 2.65, 2.3, .42);
       addInteractable("tablet", "The stone tablet", c - 2.4, 1.5, -4.8, 3, () => puzzle(
-        "The First Direction",
-        "In Exodus 14, what did Moses stretch out over the sea before the Israelites crossed on dry ground?",
-        ["His staff", "The Ark of the Covenant", "A sling"],
-        "His staff",
+        "The Parting of the Sea",
+        "Read Exodus 14:21. What did Moses stretch out, and what drove the sea back?",
+        ["His hand; a strong east wind", "His staff; a strong west wind", "His robe; an earthquake"],
+        "His hand; a strong east wind",
         -1,
         "A memory stirs in the stone.",
         null,
         () => {
           courtyardClueFound = true;
-          showNote("A Clue to the First Door", "Moses stretched out his staff over the sea, and the waters parted. The monumental door is straight ahead to the east, between the golden eagle guardians. Examine it when you are ready.", "The door still needs two answers before it will open.");
+          showNote("A Clue to the First Door", "Moses stretched out his hand, and the LORD drove the sea back with a strong east wind. The monumental door is straight ahead to the east, between the golden eagle guardians. Examine it when you are ready.", "The door still holds a Bible question and a memory challenge.");
         }
       ));
       addInteractable("courtyard-door", "The monumental east door", c + 8.7, 2.6, 0, 3.4, () => {
@@ -1850,7 +1855,7 @@
           showNote("The Monumental East Door", "A carved tablet elsewhere in this courtyard may reveal the clue to this door.", "The door remains sealed.");
           return;
         }
-        askFirstDoorQuestion(0);
+        askFirstDoorQuestion();
       }, "Examine the monumental door.");
       box(g, c + 6.7, 1.4, -2.3, .25, 2.5, .25, mats.iron);
       sphere(g, c + 6.7, 2.8, -2.3, .34, .2, .34, mats.gold);
@@ -2059,6 +2064,60 @@
         stair.userData.walkable = true;
       }
       box(g, 136, groundY + .025, 0, 28, .05, 3.8, mats.gardenPath, false);
+      box(g, 160.4, groundY + 2.55, 0, .8, 5.1, 11, mats.darkStone);
+      for (const z of [-5.1, 5.1]) {
+        sphere(g, 159.9, groundY + .55, z, 1.35, 1.1, 1.5, mats.darkStone);
+        sphere(g, 160.1, groundY + 4.7, z, 1.25, 1.15, 1.4, mats.limestone);
+      }
+      box(g, 160, groundY + 5.25, 0, 1.2, .48, 8.2, mats.limestone);
+      const waterfallMaterial = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: { time: { value: 0 } },
+        vertexShader: `
+          uniform float time;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 displaced = position;
+            displaced.x += sin(displaced.y * 3.0 + time * 2.0) * 0.035;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float time;
+          varying vec2 vUv;
+          void main() {
+            float flow = fract(vUv.y * 4.0 - time * 1.4);
+            float streak = 1.0 - smoothstep(0.025, 0.22, abs(flow - 0.5));
+            float shimmer = 0.5 + 0.5 * sin(vUv.x * 34.0 + time * 2.2);
+            vec3 deepWater = vec3(0.10, 0.38, 0.49);
+            vec3 brightWater = vec3(0.62, 0.86, 0.91);
+            vec3 color = mix(deepWater, brightWater, streak * (0.28 + shimmer * 0.42));
+            gl_FragColor = vec4(color, 0.68 + streak * 0.22);
+          }
+        `
+      });
+      const waterfall = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 4.85, 1, 16), waterfallMaterial);
+      waterfall.rotation.y = -Math.PI / 2;
+      waterfall.position.set(159.94, groundY + 2.95, 0);
+      waterfall.userData.noPlayerCollision = true;
+      g.add(waterfall);
+      scene.userData.gardenWaterfall = waterfallMaterial;
+      const waterfallPoolMaterial = new THREE.MeshBasicMaterial({
+        color: 0x4b9eae,
+        transparent: true,
+        opacity: .68
+      });
+      const waterfallPool = cylinder(g, 157.1, groundY + .12, 0, 3.1, 3.8, .14, waterfallPoolMaterial, 32);
+      waterfallPool.userData.noPlayerCollision = true;
+
+      const crossMaterial = new THREE.MeshStandardMaterial({ color: 0x080808, roughness: .82 });
+      const crossPost = box(g, 100, 14.55, 0, .78, 8.2, .72, crossMaterial);
+      const crossBeam = box(g, 100, 15.75, 0, 4.6, .72, .82, crossMaterial);
+      crossPost.userData.noPlayerCollision = true;
+      crossBeam.userData.noPlayerCollision = true;
       for (let index = 0; index < 7; index++) {
         const x = 126 + index * 4.5;
         for (const z of [-10.5, 10.5]) {
@@ -2148,32 +2207,26 @@
         }
       });
     }
-    function askFirstDoorQuestion(index) {
-      const questions = [
-        {
-          question: "In 1 Samuel 17, what did David use to bring down Goliath?",
-          answers: ["A sling and a stone", "A spear and shield", "A bow and arrow"],
-          correct: "A sling and a stone"
-        },
-        {
-          question: "In Genesis 22, what animal did God provide for Abraham to offer in place of Isaac?",
-          answers: ["A ram", "A dove", "A young bull"],
-          correct: "A ram"
-        }
-      ];
-      const current = questions[index];
-      firstDoorQuestionIndex = index;
-      openDialog("The First Gate · Two Answers", `Question ${index + 1} of 2`, current.question, current.answers, choice => {
+    function askFirstDoorQuestion() {
+      const current = {
+        question: "Read 1 Samuel 17:45–47 in your Bible. According to verse 47, what would the gathered crowd learn from David's victory?",
+        answers: [
+          "The LORD does not save by sword or spear; the battle belongs to the LORD.",
+          "Israel would win only after Saul joined David in battle.",
+          "Goliath's armor would become a sign of Israel's victory."
+        ],
+        correct: "The LORD does not save by sword or spear; the battle belongs to the LORD."
+      };
+      openDialog("The First Gate · Bible Question", "Read the passage and answer", current.question, current.answers, choice => {
         if (choice !== current.correct) {
-          document.querySelector("#dialog-copy").textContent = "That answer does not unlock the door. Think back to the Bible story and try again.";
-          return;
-        }
-        if (index === 0) {
-          askFirstDoorQuestion(1);
+          document.querySelector("#dialog-copy").textContent = "That answer is not quite right. Read 1 Samuel 17:45–47 in your Bible, then try again.";
           return;
         }
         closeDialog();
-        openGate(0, "Both Bible answers are correct. The first great door is opening.");
+        dialogOpen = true;
+        memoryIsGateChallenge = true;
+        document.querySelector("#memory").classList.remove("hidden");
+        startMemoryGame(true);
       });
     }
     function openGate(index, message) {
@@ -2199,7 +2252,6 @@
       keys.clear();
       touchMoveX = 0;
       touchMoveY = 0;
-      if (document.pointerLockElement) document.exitPointerLock();
       document.querySelector("#dialog-eyebrow").textContent = eyebrow;
       document.querySelector("#dialog-title").textContent = title;
       document.querySelector("#dialog-copy").textContent = copy;
@@ -2221,7 +2273,6 @@
       dialogOpen = false;
       document.querySelector("#dialog").classList.add("hidden");
       document.querySelector("#pause").classList.add("hidden");
-      if (!won && !touchDevice) renderer.domElement.requestPointerLock();
     }
     document.querySelector("#dialog-close").addEventListener("click", closeDialog);
     function finishGame() {
@@ -2230,13 +2281,11 @@
       won = true;
       document.querySelector("#dialog").classList.add("hidden");
       document.querySelector("#ending").classList.remove("hidden");
-      if (document.pointerLockElement) document.exitPointerLock();
     }
     document.querySelector("#ending-close").addEventListener("click", () => {
       document.querySelector("#ending").classList.add("hidden");
       document.querySelector("#hud").classList.remove("hidden");
       document.querySelector("#pause").classList.add("hidden");
-      if (!touchDevice) renderer.domElement.requestPointerLock();
     });
 
     for (let i = 0; i < 6; i++) makeRoom(i);
@@ -2307,11 +2356,11 @@
       document.body.classList.add("playing");
       touchPaused = false;
       updateSceneVisibility();
-      if (!touchDevice) renderer.domElement.requestPointerLock();
     }
     document.querySelector("#begin").addEventListener("click", begin);
-    let memoryInterval = null, memorySeconds = 300, memoryLocked = false, memoryMatches = 0;
+    let memoryInterval = null, memorySeconds = 300, memoryDeadline = 0, memoryLocked = false, memoryExpired = false, memoryMatches = 0, memoryIsGateChallenge = false;
     const memorySymbols = ["✦","𓂀","☼","𓆣","♜","🕯","✧","⚱","✝","⚑","☀","⚓","🛶","🌿","🐑","👑","⛪","📜","🔥","🕊"];
+    const gateMemorySymbols = ["Elijah", "Elisha", "Isaiah", "Jeremiah", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos", "Jonah"];
     function shuffle(values) {
       for (let i = values.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -2319,12 +2368,37 @@
       }
       return values;
     }
-    function startMemoryGame() {
+    function expireMemoryGame() {
+      if (memoryExpired) return;
       clearInterval(memoryInterval);
-      memorySeconds = 300; memoryLocked = false; memoryMatches = 0;
-      document.querySelector("#memory-status").textContent = "5:00 remaining";
-      const cards = shuffle([...memorySymbols, ...memorySymbols]);
+      memorySeconds = 0;
+      memoryLocked = true;
+      memoryExpired = true;
+      document.querySelector("#memory-status").textContent = "Time is up";
+      toast(memoryIsGateChallenge ? "Time is up. Try the first gate challenge again." : "Memory Match ended. Try a new game.");
+    }
+    function startMemoryGame(gateChallenge = memoryIsGateChallenge) {
+      clearInterval(memoryInterval);
+      memoryIsGateChallenge = gateChallenge;
+      memorySeconds = gateChallenge ? 60 : 300;
+      memoryDeadline = Date.now() + memorySeconds * 1000;
+      memoryLocked = false; memoryExpired = false; memoryMatches = 0;
+      const status = document.querySelector("#memory-status");
+      const title = document.querySelector("#memory-title");
+      const instructions = document.querySelector("#memory-instructions");
+      const home = document.querySelector("#memory-home");
+      const reset = document.querySelector("#memory-reset");
       const grid = document.querySelector("#memory-grid");
+      status.textContent = gateChallenge ? "1:00 remaining" : "5:00 remaining";
+      title.textContent = gateChallenge ? "First Gate Challenge · 10 Prophet Pairs" : "Memory Match · 40 Cards";
+      instructions.textContent = gateChallenge
+        ? "Match all 10 pairs of Bible prophet names within one minute to open the first chamber door."
+        : "Match every pair before time runs out.";
+      home.textContent = gateChallenge ? "Return to chamber" : "Main Menu";
+      reset.textContent = gateChallenge ? "Try again" : "New Game";
+      grid.classList.toggle("gate-challenge", gateChallenge);
+      const symbols = gateChallenge ? gateMemorySymbols : memorySymbols;
+      const cards = shuffle([...symbols, ...symbols]);
       grid.replaceChildren();
       cards.forEach((symbol, index) => {
         const card = document.createElement("button");
@@ -2342,20 +2416,22 @@
         grid.append(card);
       });
       memoryInterval = setInterval(() => {
-        memorySeconds--;
+        memorySeconds = Math.max(0, Math.ceil((memoryDeadline - Date.now()) / 1000));
+        if (memorySeconds <= 0) {
+          expireMemoryGame();
+          return;
+        }
         const minutes = Math.floor(memorySeconds / 60);
         const seconds = String(memorySeconds % 60).padStart(2, "0");
-        document.querySelector("#memory-status").textContent = `${minutes}:${seconds} remaining`;
-        if (memorySeconds <= 0) {
-          clearInterval(memoryInterval);
-          memoryLocked = true;
-          document.querySelector("#memory-status").textContent = "Time is up";
-          toast("Memory Match ended. Try a new game.");
-        }
+        status.textContent = `${minutes}:${seconds} remaining`;
       }, 1000);
     }
     function flipMemoryCard(card) {
       if (memoryLocked || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+      if (Date.now() >= memoryDeadline) {
+        expireMemoryGame();
+        return;
+      }
       card.classList.add("flipped");
       const openCards = [...document.querySelectorAll(".memory-card.flipped")];
       if (openCards.length < 2) return;
@@ -2364,14 +2440,22 @@
         openCards.forEach(match => { match.classList.remove("flipped"); match.classList.add("matched"); });
         memoryMatches++;
         memoryLocked = false;
-        if (memoryMatches === memorySymbols.length) {
+        const symbols = memoryIsGateChallenge ? gateMemorySymbols : memorySymbols;
+        if (memoryMatches === symbols.length) {
           clearInterval(memoryInterval);
           document.querySelector("#memory-status").textContent = "All pairs matched!";
+          if (memoryIsGateChallenge) {
+            document.querySelector("#memory").classList.add("hidden");
+            memoryIsGateChallenge = false;
+            closeDialog();
+            openGate(0, "All 10 pairs matched. The first chamber door opens!");
+          }
         }
       } else {
         setTimeout(() => {
           openCards.forEach(match => match.classList.remove("flipped"));
-          memoryLocked = false;
+          if (Date.now() >= memoryDeadline) expireMemoryGame();
+          else memoryLocked = false;
         }, 700);
       }
     }
@@ -2385,7 +2469,13 @@
     document.querySelector("#memory-home").addEventListener("click", () => {
       clearInterval(memoryInterval);
       document.querySelector("#memory").classList.add("hidden");
-      document.querySelector("#start").classList.remove("hidden");
+      if (memoryIsGateChallenge) {
+        memoryIsGateChallenge = false;
+        document.querySelector("#memory-grid").classList.remove("gate-challenge");
+        closeDialog();
+      } else {
+        document.querySelector("#start").classList.remove("hidden");
+      }
     });
 
     const testamentLessons = {
@@ -2740,7 +2830,6 @@
       document.querySelector("#pause").classList.add("hidden");
       touchPaused = false;
       document.body.classList.remove("touch-paused");
-      if (!touchDevice) renderer.domElement.requestPointerLock();
     });
     document.querySelector("#touch-pause").addEventListener("click", () => {
       touchPaused = true;
@@ -2750,42 +2839,43 @@
       document.body.classList.add("touch-paused");
       document.querySelector("#pause").classList.remove("hidden");
     });
-    document.addEventListener("pointerlockchange", () => {
-      if (!document.pointerLockElement) {
-        keys.clear();
-        document.querySelector("#hint").classList.remove("visible");
-      }
-      if (!touchDevice && !document.pointerLockElement && started && !dialogOpen && !won) document.querySelector("#pause").classList.remove("hidden");
-    });
     let targetYaw = 0, targetPitch = 0;
-    document.addEventListener("mousemove", event => {
-      if (!document.pointerLockElement || dialogOpen) return;
-      targetYaw -= event.movementX * .0018;
-      targetPitch = THREE.MathUtils.clamp(targetPitch - event.movementY * .0018, -1.38, 1.38);
-    });
     document.addEventListener("keydown", event => {
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       const key = event.key.toLowerCase();
+      if (!touchDevice && started && key === "escape" && !dialogOpen && !won) {
+        event.preventDefault();
+        keys.clear();
+        document.querySelector("#pause").classList.remove("hidden");
+        return;
+      }
       if (touchDevice && started && key === "escape" && !dialogOpen && !won) {
         event.preventDefault();
         document.querySelector("#touch-pause").click();
         return;
       }
-      if (!started || dialogOpen || (!document.pointerLockElement && !touchDevice)) return;
-      if (["w", "a", "s", "d", " "].includes(key)) event.preventDefault();
-      if (["w", "a", "s", "d"].includes(key)) keys.add(key);
+      if (!started || dialogOpen || won || (!touchDevice && !document.querySelector("#pause").classList.contains("hidden"))) return;
+      if (["KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) event.preventDefault();
+      if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) keys.add(event.code);
       if (event.code === "Space" && !event.repeat && jumpOffset === 0 && jumpVelocity === 0) {
         event.preventDefault();
         jumpVelocity = JUMP_SPEED;
       }
       if (key === "e" && !event.repeat) interact();
     });
-    document.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+    window.addEventListener("keyup", event => keys.delete(event.code), true);
     window.addEventListener("blur", () => {
       keys.clear();
       touchMoveX = 0;
       touchMoveY = 0;
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        keys.clear();
+        touchMoveX = 0;
+        touchMoveY = 0;
+      }
     });
     const touchStick = document.querySelector("#touch-stick");
     const touchKnob = document.querySelector("#touch-knob");
@@ -2829,7 +2919,8 @@
     });
     let lookPointer = null, lastLookX = 0, lastLookY = 0;
     renderer.domElement.addEventListener("pointerdown", event => {
-      if (!touchDevice || !started || touchPaused || dialogOpen) return;
+      if (!started || touchPaused || dialogOpen || won) return;
+      if (!touchDevice && event.button !== 0) return;
       lookPointer = event.pointerId;
       lastLookX = event.clientX;
       lastLookY = event.clientY;
@@ -2837,7 +2928,8 @@
       event.preventDefault();
     });
     renderer.domElement.addEventListener("pointermove", event => {
-      if (event.pointerId !== lookPointer || dialogOpen) return;
+      if (event.pointerId !== lookPointer || dialogOpen || touchPaused || won ||
+          (!touchDevice && (!document.querySelector("#pause").classList.contains("hidden") || !(event.buttons & 1)))) return;
       targetYaw -= (event.clientX - lastLookX) * .004;
       targetPitch = THREE.MathUtils.clamp(targetPitch - (event.clientY - lastLookY) * .004, -1.38, 1.38);
       lastLookX = event.clientX;
@@ -2849,6 +2941,8 @@
     };
     renderer.domElement.addEventListener("pointerup", releaseLook);
     renderer.domElement.addEventListener("pointercancel", releaseLook);
+    renderer.domElement.addEventListener("lostpointercapture", releaseLook);
+    renderer.domElement.addEventListener("contextmenu", event => event.preventDefault());
 
     function interact() {
       let best = null, bestDistance = Infinity;
@@ -2961,9 +3055,9 @@
       camera.position.y = PLAYER_EYE_HEIGHT + playerGroundY + jumpOffset;
     }
     function movePlayer(dt) {
-      if ((!touchDevice && !document.pointerLockElement) || touchPaused || dialogOpen) return;
-      const forwardAmount = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0) - touchMoveY;
-      const sideAmount = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0) + touchMoveX;
+      if (touchPaused || dialogOpen || won || (!touchDevice && !document.querySelector("#pause").classList.contains("hidden"))) return;
+      const forwardAmount = (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0) - touchMoveY;
+      const sideAmount = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + touchMoveX;
       if (!forwardAmount && !sideAmount) return;
       forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       right.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -3029,7 +3123,7 @@
       requestAnimationFrame(animate);
       const dt = Math.min((now - last) / 1000, .04);
       last = now;
-      if (!started || document.hidden || (touchDevice ? touchPaused : (!document.pointerLockElement && !dialogOpen && !won))) return;
+      if (!started || document.hidden || (touchDevice ? touchPaused : (!document.querySelector("#pause").classList.contains("hidden") && !dialogOpen && !won))) return;
       elapsed += dt;
       frameAverage += ((dt - frameAverage) * .04);
       frameSamples++;
@@ -3058,13 +3152,14 @@
         flicker.flame.scale.y = .85 + Math.sin(elapsed * 14 + flicker.phase) * .16;
       }
       if (scene.userData.water) scene.userData.water.uniforms.time.value = elapsed;
+      if (scene.userData.gardenWaterfall) scene.userData.gardenWaterfall.uniforms.time.value = elapsed;
       for (const p of dust) {
         if (p.room !== activeRoom) continue;
         p.mesh.position.y = p.homeY + Math.sin(elapsed * (p.smoke ? .34 : .6) + p.phase) * (p.smoke ? .18 : .12);
         p.mesh.position.x += Math.sin(elapsed * .17 + p.phase) * .0009;
       }
       const target = nearestObject(), hint = document.querySelector("#hint");
-      if (target && (document.pointerLockElement || touchDevice)) {
+      if (target) {
         hint.textContent = `${touchDevice ? "TAP EXAMINE" : "E"}  ·  ${target.prompt || `Examine ${target.title}`}`;
         hint.classList.add("visible");
       } else {
